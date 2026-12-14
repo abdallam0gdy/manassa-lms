@@ -31,7 +31,7 @@ import type {
 } from '@/core/types/database';
 import { formatArabicDate } from '@/core/utils/egyptianAcademic';
 import { Modal } from '@/core/components/Modal';
-import { LoadingScreen } from '@/core/components/LoadingScreen';
+import { SkeletonBlock } from '@/core/components/Skeleton';
 import { CompressedImageUploader } from '@/core/components/CompressedImageUploader';
 import { ImageLightbox } from '@/core/components/ImageLightbox';
 import { useToast } from '@/core/components/ToastProvider';
@@ -538,25 +538,25 @@ export const TeacherAssessmentsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Header & Dual Tabs */}
+      {/* Header & Dual Segmented Tabs */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50">
             الامتحانات والواجبات وتصحيح المقالي
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
             أنشئ بنوك الأسئلة الاختيارية والمقالية وصحح أوراق حل الطلاب بضغطة واحدة
           </p>
         </div>
 
-        <div className="inline-flex p-1 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 self-start">
+        <div className="inline-flex p-1 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/80 dark:border-white/[0.08] self-start">
           <button
             type="button"
             onClick={() => setSearchParams({})}
             className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${
               activeTab === 'builder'
-                ? 'bg-brand-primary text-white shadow'
-                : 'text-slate-600 dark:text-slate-300'
+                ? 'bg-white dark:bg-[#18181b] text-brand-primary shadow-sm ring-1 ring-black/5 dark:ring-white/10'
+                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
             }`}
           >
             <FileCheck2 className="w-4 h-4" />
@@ -567,14 +567,14 @@ export const TeacherAssessmentsPage: React.FC = () => {
             onClick={() => setSearchParams({ tab: 'grading' })}
             className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${
               activeTab === 'grading'
-                ? 'bg-brand-primary text-white shadow'
-                : 'text-slate-600 dark:text-slate-300'
+                ? 'bg-white dark:bg-[#18181b] text-brand-primary shadow-sm ring-1 ring-black/5 dark:ring-white/10'
+                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
             }`}
           >
             <ClipboardCheck className="w-4 h-4" />
             <span>تصحيح الأسئلة المقالية</span>
             {pendingEssays.length > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[11px] font-black">
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/25 text-[11px] font-extrabold tabular-nums">
                 {pendingEssays.length}
               </span>
             )}
@@ -586,16 +586,16 @@ export const TeacherAssessmentsPage: React.FC = () => {
       {activeTab === 'grading' ? (
         <div className="space-y-5">
           {/* Queue Toolbar: Summary, Search, Assessment Filter & Refresh */}
-          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="surface-card rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5 flex-1">
               <div className="relative flex-1 min-w-[200px]">
-                <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-zinc-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   placeholder="ابحث باسم الطالب أو رقم هاتفه أو الاختبار..."
                   value={gradingSearch}
                   onChange={(e) => setGradingSearch(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pr-9 pl-3 py-2 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                  className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 pr-10 pl-3 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                 />
               </div>
 
@@ -603,7 +603,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                 <select
                   value={gradingAssessmentFilter}
                   onChange={(e) => setGradingAssessmentFilter(e.target.value)}
-                  className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs sm:text-sm font-bold"
+                  className="h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 px-3 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                 >
                   <option value="all">كل الاختبارات ({pendingEssays.length})</option>
                   {gradingAssessmentOptions.map((opt) => (
@@ -616,14 +616,14 @@ export const TeacherAssessmentsPage: React.FC = () => {
             </div>
 
             <div className="flex items-center justify-between md:justify-end gap-3">
-              <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-bold tabular-nums text-zinc-500 dark:text-zinc-400">
                 {pendingEssays.length} سؤال معلق في {pendingCountBySubmission.size} محاولة
               </span>
               <button
                 type="button"
                 disabled={queueFetching}
                 onClick={() => void refetchPendingEssays()}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-brand-primary text-xs font-bold transition-colors disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-3.5 h-10 rounded-full border border-zinc-200 dark:border-white/10 hover:border-brand-primary/50 text-xs font-bold transition-colors disabled:opacity-60"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${queueFetching ? 'animate-spin' : ''}`} />
                 <span>تحديث</span>
@@ -632,19 +632,24 @@ export const TeacherAssessmentsPage: React.FC = () => {
           </div>
 
           {queueLoading ? (
-            <LoadingScreen fullScreen={false} message="جاري تحميل الإجابات المقالية المعلقة..." />
+            <div className="space-y-4">
+              <SkeletonBlock className="h-64 rounded-2xl" />
+              <SkeletonBlock className="h-64 rounded-2xl" />
+            </div>
           ) : pendingEssays.length === 0 ? (
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-12 text-center space-y-3">
-              <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
-              <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+            <div className="surface-card rounded-3xl p-12 text-center space-y-3">
+              <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 flex items-center justify-center mx-auto">
+                <CheckCircle2 className="w-7 h-7" />
+              </div>
+              <h3 className="text-lg font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
                 لا توجد أي إجابات مقالية معلقة حالياً!
               </h3>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
                 تم تصحيح جميع إجابات الطلاب المقالية ورصد درجاتهم بالكامل.
               </p>
             </div>
           ) : filteredPendingEssays.length === 0 ? (
-            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 text-center text-sm text-slate-500">
+            <div className="surface-card rounded-2xl p-8 text-center text-sm text-zinc-500">
               لا توجد إجابات معلقة مطابقة لعبارة البحث الحالية.
             </div>
           ) : (
@@ -659,29 +664,29 @@ export const TeacherAssessmentsPage: React.FC = () => {
                 return (
                   <div
                     key={item.answer_id}
-                    className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-5"
+                    className="surface-card rounded-2xl p-5 sm:p-6 space-y-5"
                   >
                     {/* Student & Assessment Meta */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-100 dark:border-white/[0.06]">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-bold text-brand-primary">
                             {item.course_title} • {item.assessment_title}
                           </span>
                           {essaysInSameSubmission > 1 && (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-200 text-[11px] font-bold">
+                            <span className="px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/20 text-[11px] font-bold tabular-nums">
                               {essaysInSameSubmission} أسئلة مقالية معلقة في هذه المحاولة
                             </span>
                           )}
                         </div>
-                        <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mt-0.5">
+                        <h3 className="text-base sm:text-lg font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50 mt-0.5">
                           الطالب: {item.student_name}{' '}
-                          <span className="text-xs font-semibold text-slate-500">
+                          <span className="text-xs font-semibold tabular-nums text-zinc-500 dark:text-zinc-400">
                             ({item.student_phone})
                           </span>
                         </h3>
                       </div>
-                      <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
                         <Clock className="w-3.5 h-3.5" />
                         <span>تاريخ التسليم: {formatArabicDate(item.submitted_at, true)}</span>
                       </span>
@@ -690,14 +695,14 @@ export const TeacherAssessmentsPage: React.FC = () => {
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                       {/* Question & Model Answer */}
                       <div className="lg:col-span-5 space-y-3">
-                        <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-4 space-y-2">
-                          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+                        <div className="rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-white/[0.08] p-4 space-y-2">
+                          <div className="flex items-center justify-between text-xs font-bold text-zinc-500 dark:text-zinc-400">
                             <span>نص السؤال المقالي</span>
-                            <span className="text-brand-primary font-extrabold">
+                            <span className="text-brand-primary font-extrabold tabular-nums">
                               الدرجة العظمى: {item.max_points}
                             </span>
                           </div>
-                          <p className="text-sm font-bold text-slate-900 dark:text-white whitespace-pre-wrap leading-relaxed">
+                          <p className="text-sm font-bold text-zinc-900 dark:text-zinc-50 whitespace-pre-wrap leading-relaxed">
                             {item.question_text}
                           </p>
                           {item.question_image_url && (
@@ -711,7 +716,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                         </div>
 
                         {item.model_answer_text ? (
-                          <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 p-3.5 space-y-1">
+                          <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3.5 space-y-1">
                             <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
                               <HelpCircle className="w-3.5 h-3.5" />
                               <span>نموذج الإجابة الاسترشادي:</span>
@@ -721,7 +726,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                             </p>
                           </div>
                         ) : (
-                          <div className="rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-200 dark:border-slate-700 p-3 text-[11px] text-slate-500 dark:text-slate-400">
+                          <div className="rounded-xl bg-zinc-50/70 dark:bg-zinc-900/40 border border-dashed border-zinc-200 dark:border-white/10 p-3 text-[11px] text-zinc-500 dark:text-zinc-400">
                             لم يتم إضافة نموذج إجابة استرشادي لهذا السؤال.
                           </div>
                         )}
@@ -729,11 +734,11 @@ export const TeacherAssessmentsPage: React.FC = () => {
 
                       {/* Student Solution & Instant Score Form */}
                       <div className="lg:col-span-7 space-y-4">
-                        <div className="rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50/40 dark:bg-sky-950/20 p-4 space-y-3">
-                          <p className="text-xs font-extrabold text-sky-800 dark:text-sky-300">
+                        <div className="rounded-xl border border-brand-primary/20 bg-brand-primary/[0.04] p-4 space-y-3">
+                          <p className="text-xs font-extrabold text-brand-primary">
                             إجابة الطالب المقدمة:
                           </p>
-                          <p className="text-sm text-slate-900 dark:text-slate-100 whitespace-pre-wrap leading-relaxed">
+                          <p className="text-sm text-zinc-900 dark:text-zinc-100 whitespace-pre-wrap leading-relaxed">
                             {item.essay_text
                               ? item.essay_text
                               : item.essay_image_url
@@ -751,9 +756,9 @@ export const TeacherAssessmentsPage: React.FC = () => {
                                 <img
                                   src={item.essay_image_url}
                                   alt="ورقة إجابة الطالب"
-                                  className="max-h-56 rounded-xl border border-slate-300 dark:border-slate-700 bg-white object-contain"
+                                  className="max-h-56 rounded-xl border border-zinc-200 dark:border-white/10 bg-white object-contain"
                                 />
-                                <span className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-950/85 text-white text-xs font-bold shadow">
+                                <span className="absolute bottom-2 left-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-950/85 text-white text-xs font-bold shadow">
                                   <Maximize2 className="w-3.5 h-3.5" />
                                   <span>تكبير وتدوير ورقة الحل</span>
                                 </span>
@@ -765,7 +770,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                         {/* Grading Controls */}
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                           <div className="sm:col-span-4">
-                            <label className="block text-xs font-bold mb-1">
+                            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5 tabular-nums">
                               الدرجة المستحقة (من {item.max_points})
                             </label>
                             <input
@@ -780,7 +785,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                                   [item.answer_id]: { ...draft, points: e.target.value },
                                 }))
                               }
-                              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm font-black"
+                              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 px-3.5 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                             />
                             <div className="flex gap-1.5 mt-1.5">
                               <button
@@ -794,7 +799,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                                     },
                                   }))
                                 }
-                                className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold"
+                                className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold tabular-nums"
                               >
                                 كاملة ({item.max_points})
                               </button>
@@ -809,7 +814,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                                     },
                                   }))
                                 }
-                                className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 text-[10px] font-bold"
+                                className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px] font-bold"
                               >
                                 نصف
                               </button>
@@ -821,7 +826,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                                     [item.answer_id]: { ...draft, points: '0' },
                                   }))
                                 }
-                                className="px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 text-[10px] font-bold"
+                                className="px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-300 text-[10px] font-bold"
                               >
                                 صفر
                               </button>
@@ -829,7 +834,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                           </div>
 
                           <div className="sm:col-span-5">
-                            <label className="block text-xs font-bold mb-1">
+                            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                               ملاحظات وتعليق المعلم للطالب (اختياري)
                             </label>
                             <input
@@ -842,7 +847,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                                   [item.answer_id]: { ...draft, feedback: e.target.value },
                                 }))
                               }
-                              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm"
+                              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                             />
                           </div>
 
@@ -851,7 +856,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                               type="button"
                               disabled={draft.saving}
                               onClick={() => void handleGradeEssaySubmit(item)}
-                              className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-extrabold shadow-sm disabled:opacity-60"
+                              className="w-full h-11 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-emerald-600/20 disabled:opacity-60 transition-colors"
                             >
                               {draft.saving ? (
                                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -873,15 +878,15 @@ export const TeacherAssessmentsPage: React.FC = () => {
       ) : (
         /* TAB 1: Assessments & Question Builder */
         <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+          <div className="surface-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
             <div className="flex items-center gap-3">
-              <label className="text-xs font-bold text-slate-600 dark:text-slate-300">
+              <label className="text-xs font-bold text-zinc-600 dark:text-zinc-300">
                 تصفية حسب الكورس:
               </label>
               <select
                 value={filterCourseId}
                 onChange={(e) => setFilterCourseId(e.target.value)}
-                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs sm:text-sm font-bold"
+                className="h-10 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 px-3 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
               >
                 <option value="all">جميع الكورسات</option>
                 {courses.map((c) => (
@@ -895,7 +900,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
             <button
               type="button"
               onClick={openNewAssessmentModal}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-primary text-white text-xs sm:text-sm font-extrabold hover:opacity-95"
+              className="inline-flex items-center gap-1.5 px-5 h-10 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-extrabold shadow-md shadow-brand-primary/20 hover:opacity-95 transition-opacity"
             >
               <Plus className="w-4 h-4" />
               <span>إنشاء امتحان / واجب جديد</span>
@@ -903,11 +908,29 @@ export const TeacherAssessmentsPage: React.FC = () => {
           </div>
 
           {assessmentsLoading ? (
-            <LoadingScreen fullScreen={false} message="جاري تحميل الاختبارات..." />
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-4 space-y-3">
+                <SkeletonBlock className="h-28 rounded-2xl" />
+                <SkeletonBlock className="h-28 rounded-2xl" />
+              </div>
+              <SkeletonBlock className="lg:col-span-8 h-80 rounded-2xl" />
+            </div>
           ) : filteredAssessments.length === 0 ? (
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-12 text-center space-y-3">
-              <FileCheck2 className="w-11 h-11 text-slate-400 mx-auto" />
-              <p className="font-extrabold">لا توجد امتحانات أو واجبات مضافة بعد</p>
+            <div className="surface-card rounded-3xl p-12 text-center space-y-4">
+              <div className="w-14 h-14 rounded-2xl bg-zinc-100 dark:bg-white/[0.06] text-zinc-400 flex items-center justify-center mx-auto">
+                <FileCheck2 className="w-7 h-7" />
+              </div>
+              <p className="font-extrabold text-zinc-900 dark:text-zinc-100">
+                لا توجد امتحانات أو واجبات مضافة بعد
+              </p>
+              <button
+                type="button"
+                onClick={openNewAssessmentModal}
+                className="inline-flex items-center gap-1.5 px-5 h-10 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-bold"
+              >
+                <Plus className="w-4 h-4" />
+                <span>إنشاء أول اختبار</span>
+              </button>
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -922,41 +945,43 @@ export const TeacherAssessmentsPage: React.FC = () => {
                       onClick={() => setSelectedAssessmentId(item.id)}
                       className={`cursor-pointer rounded-2xl border p-4 transition-all ${
                         selected
-                          ? 'bg-white dark:bg-slate-900 border-brand-primary ring-2 ring-brand-primary/20 shadow-md'
-                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-brand-primary/50'
+                          ? 'bg-white dark:bg-[#111114] border-brand-primary ring-2 ring-brand-primary/20 shadow-md'
+                          : 'surface-card hover:border-brand-primary/40'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2 mb-1">
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
                         <span
-                          className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold ${
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
                             item.type === 'exam'
-                              ? 'bg-sky-100 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300'
-                              : 'bg-violet-100 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300'
+                              ? 'bg-brand-primary/10 text-brand-primary'
+                              : 'bg-violet-500/10 text-violet-600 dark:text-violet-400'
                           }`}
                         >
                           {item.type === 'exam' ? 'امتحان بمؤقت' : 'واجب تطبيقي'}
                         </span>
-                        <span className="text-[11px] font-bold text-slate-500">
+                        <span className="text-[11px] font-bold tabular-nums text-zinc-500 dark:text-zinc-400">
                           {item.duration_minutes ? `${item.duration_minutes} دقيقة` : 'بدون وقت'} •{' '}
                           {item.max_attempts} محاولة
                         </span>
                       </div>
 
-                      <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                      <h3 className="text-sm font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
                         {item.title}
                       </h3>
                       {courseName && (
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5">{courseName}</p>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
+                          {courseName}
+                        </p>
                       )}
 
                       <div
-                        className="flex justify-end gap-1.5 mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800"
+                        className="flex justify-end gap-1.5 mt-3 pt-2.5 border-t border-zinc-100 dark:border-white/[0.06]"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <button
                           type="button"
                           onClick={() => openEditAssessmentModal(item)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold"
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-full border border-zinc-200 dark:border-white/10 text-xs font-bold hover:border-brand-primary/50"
                         >
                           <Edit3 className="w-3 h-3 text-brand-primary" />
                           <span>إعدادات</span>
@@ -964,7 +989,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void handleDeleteAssessment(item)}
-                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                          className="p-1.5 rounded-full text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -975,15 +1000,15 @@ export const TeacherAssessmentsPage: React.FC = () => {
               </div>
 
               {/* Right Question Builder for Active Assessment */}
-              <div className="lg:col-span-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-5">
+              <div className="lg:col-span-8 surface-card rounded-2xl p-5 sm:p-6 space-y-5">
                 {activeAssessment && (
                   <>
-                    <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-100 dark:border-white/[0.06]">
                       <div>
-                        <span className="text-xs font-bold text-brand-primary">
+                        <span className="text-xs font-bold tabular-nums text-brand-primary">
                           بنك أسئلة الاختبار ({questions.length} سؤال)
                         </span>
-                        <h2 className="text-lg font-black text-slate-900 dark:text-white">
+                        <h2 className="text-lg font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
                           {activeAssessment.title}
                         </h2>
                       </div>
@@ -992,7 +1017,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => openNewQuestionModal('mcq')}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-primary text-white text-xs font-extrabold hover:opacity-95"
+                          className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-brand-primary text-white text-xs font-extrabold hover:opacity-95 transition-opacity"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>سؤال اختياري (MCQ)</span>
@@ -1000,7 +1025,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => openNewQuestionModal('essay')}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-brand-primary text-brand-primary text-xs font-extrabold hover:bg-brand-primary/10"
+                          className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-brand-primary/[0.08] text-brand-primary ring-1 ring-inset ring-brand-primary/25 text-xs font-extrabold hover:bg-brand-primary/15 transition-colors"
                         >
                           <Plus className="w-3.5 h-3.5" />
                           <span>سؤال مقالي</span>
@@ -1009,9 +1034,12 @@ export const TeacherAssessmentsPage: React.FC = () => {
                     </div>
 
                     {questionsLoading ? (
-                      <LoadingScreen fullScreen={false} message="جاري تحميل الأسئلة..." />
+                      <div className="space-y-3">
+                        <SkeletonBlock className="h-28 rounded-xl" />
+                        <SkeletonBlock className="h-28 rounded-xl" />
+                      </div>
                     ) : questions.length === 0 ? (
-                      <div className="py-10 text-center text-sm text-slate-500">
+                      <div className="py-10 text-center text-sm text-zinc-500">
                         أضف أسئلة اختيار من متعدد أو أسئلة مقالية لهذا الاختبار من الأزرار بالأعلى.
                       </div>
                     ) : (
@@ -1019,17 +1047,17 @@ export const TeacherAssessmentsPage: React.FC = () => {
                         {questions.map((q, idx) => (
                           <div
                             key={q.id}
-                            className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 bg-slate-50/40 dark:bg-slate-800/30"
+                            className="rounded-xl border border-zinc-200/80 dark:border-white/[0.08] p-4 space-y-3 bg-zinc-50/40 dark:bg-zinc-900/40"
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="flex items-center gap-2">
-                                <span className="w-6 h-6 rounded-lg bg-brand-primary text-white text-xs font-black flex items-center justify-center">
+                                <span className="w-6 h-6 rounded-lg bg-brand-primary text-white text-xs font-extrabold tabular-nums flex items-center justify-center">
                                   {idx + 1}
                                 </span>
-                                <span className="px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-[11px] font-bold">
+                                <span className="px-2.5 py-0.5 rounded-full bg-zinc-200/70 dark:bg-white/[0.08] text-[11px] font-bold">
                                   {q.type === 'mcq' ? 'اختيار من متعدد' : 'مقالي'}
                                 </span>
-                                <span className="text-xs font-extrabold text-brand-primary">
+                                <span className="text-xs font-extrabold tabular-nums text-brand-primary">
                                   ({q.points} درجة)
                                 </span>
                               </div>
@@ -1038,21 +1066,21 @@ export const TeacherAssessmentsPage: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => openEditQuestionModal(q)}
-                                  className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold"
+                                  className="px-3 py-1 rounded-full border border-zinc-200 dark:border-white/10 text-xs font-bold hover:border-brand-primary/50"
                                 >
                                   تعديل
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => void handleDeleteQuestion(q)}
-                                  className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                  className="p-1.5 rounded-full text-rose-600 dark:text-rose-400 hover:bg-rose-500/10"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             </div>
 
-                            <p className="text-sm font-bold text-slate-900 dark:text-white whitespace-pre-wrap">
+                            <p className="text-sm font-bold text-zinc-900 dark:text-zinc-50 whitespace-pre-wrap">
                               {q.question_text}
                             </p>
 
@@ -1072,15 +1100,15 @@ export const TeacherAssessmentsPage: React.FC = () => {
                                   return (
                                     <div
                                       key={opt.id}
-                                      className={`rounded-lg border px-3 py-2 font-semibold flex items-center justify-between gap-2 ${
+                                      className={`rounded-xl border px-3 py-2 font-semibold flex items-center justify-between gap-2 ${
                                         isCorrect
-                                          ? 'border-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200'
-                                          : 'border-slate-200 dark:border-slate-700'
+                                          ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
+                                          : 'border-zinc-200/80 dark:border-white/[0.08]'
                                       }`}
                                     >
                                       <span className="truncate">{opt.text || 'صورة اختيار'}</span>
                                       {isCorrect && (
-                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                       )}
                                     </div>
                                   );
@@ -1110,7 +1138,9 @@ export const TeacherAssessmentsPage: React.FC = () => {
           <form onSubmit={handleSaveAssessment} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold mb-1.5">الكورس التابع له *</label>
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  الكورس التابع له *
+                </label>
                 <select
                   value={assessmentForm.course_id}
                   onChange={(e) =>
@@ -1120,7 +1150,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                       lesson_id: '',
                     })
                   }
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm font-semibold"
+                  className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                 >
                   {courses.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -1131,13 +1161,15 @@ export const TeacherAssessmentsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1.5">ربط بمحاضرة محددة (اختياري)</label>
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  ربط بمحاضرة محددة (اختياري)
+                </label>
                 <select
                   value={assessmentForm.lesson_id}
                   onChange={(e) =>
                     setAssessmentForm({ ...assessmentForm, lesson_id: e.target.value })
                   }
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm font-semibold"
+                  className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                 >
                   <option value="">اختبار شامل على الكورس</option>
                   {allLessons
@@ -1153,7 +1185,9 @@ export const TeacherAssessmentsPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold mb-1.5">النوع *</label>
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  النوع *
+                </label>
                 <select
                   value={assessmentForm.type}
                   onChange={(e) =>
@@ -1162,7 +1196,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                       type: e.target.value as AssessmentType,
                     })
                   }
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 text-sm font-semibold"
+                  className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                 >
                   <option value="exam">امتحان إلكتروني</option>
                   <option value="homework">واجب منزلي</option>
@@ -1170,7 +1204,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1.5">
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                   المدة الزمنية بالدقائق (اتركه فارغاً لبدون مؤقت)
                 </label>
                 <input
@@ -1181,26 +1215,30 @@ export const TeacherAssessmentsPage: React.FC = () => {
                   onChange={(e) =>
                     setAssessmentForm({ ...assessmentForm, duration_minutes: e.target.value })
                   }
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm font-semibold"
+                  className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 px-3.5 text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold mb-1.5">عنوان الامتحان / الواجب *</label>
+              <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                عنوان الامتحان / الواجب *
+              </label>
               <input
                 type="text"
                 placeholder="مثال: امتحان شامل على الفصل الأول"
                 value={assessmentForm.title}
                 onChange={(e) => setAssessmentForm({ ...assessmentForm, title: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm font-semibold"
+                className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 px-3.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                 required
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
               <div>
-                <label className="block text-xs font-bold mb-1.5">عدد المحاولات المسموحة</label>
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  عدد المحاولات المسموحة
+                </label>
                 <input
                   type="number"
                   min={1}
@@ -1212,7 +1250,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                       max_attempts: Number(e.target.value),
                     })
                   }
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2.5 text-sm font-semibold"
+                  className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 px-3.5 text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                 />
               </div>
 
@@ -1226,7 +1264,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                       show_correct_answers: e.target.checked,
                     })
                   }
-                  className="w-4 h-4 rounded accent-sky-600"
+                  className="w-4 h-4 rounded accent-brand-primary"
                 />
                 <span className="text-xs font-bold">
                   السماح للطالب بمراجعة الإجابات الصحيحة بعد التسليم
@@ -1234,18 +1272,18 @@ export const TeacherAssessmentsPage: React.FC = () => {
               </label>
             </div>
 
-            <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-zinc-100 dark:border-white/[0.06]">
               <button
                 type="button"
                 onClick={() => setAssessmentModalOpen(false)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold"
+                className="px-4 h-10 rounded-full border border-zinc-200 dark:border-white/10 text-xs sm:text-sm font-bold"
               >
                 إلغاء
               </button>
               <button
                 type="submit"
                 disabled={savingAssessment}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-primary text-white text-xs sm:text-sm font-extrabold disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-6 h-10 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-extrabold shadow-md shadow-brand-primary/20 disabled:opacity-60"
               >
                 {savingAssessment && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>حفظ الاختبار</span>
@@ -1272,7 +1310,9 @@ export const TeacherAssessmentsPage: React.FC = () => {
           <form onSubmit={handleSaveQuestion} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-bold mb-1">نوع السؤال</label>
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">
+                  نوع السؤال
+                </label>
                 <select
                   value={questionForm.type}
                   onChange={(e) => {
@@ -1286,7 +1326,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                           : questionForm.options,
                     });
                   }}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-semibold"
+                  className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                 >
                   <option value="mcq">اختيار من متعدد (تصحيح تلقائي)</option>
                   <option value="essay">سؤال مقالي (تصحيح يدوي بالخطوات)</option>
@@ -1294,7 +1334,9 @@ export const TeacherAssessmentsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold mb-1">درجة السؤال *</label>
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">
+                  درجة السؤال *
+                </label>
                 <input
                   type="number"
                   step="0.5"
@@ -1303,14 +1345,16 @@ export const TeacherAssessmentsPage: React.FC = () => {
                   onChange={(e) =>
                     setQuestionForm({ ...questionForm, points: Number(e.target.value) })
                   }
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm font-extrabold"
+                  className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 px-3 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                   required
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold mb-1.5">نص رأس السؤال *</label>
+              <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                نص رأس السؤال *
+              </label>
               <textarea
                 rows={3}
                 placeholder="اكتب السؤال بوضوح هنا..."
@@ -1318,13 +1362,13 @@ export const TeacherAssessmentsPage: React.FC = () => {
                 onChange={(e) =>
                   setQuestionForm({ ...questionForm, question_text: e.target.value })
                 }
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3 text-sm font-semibold"
+                className="w-full rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 p-3.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold mb-1.5">
+              <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                 صورة أو رسمة توضيحية للسؤال (اختياري - تُضغط WebP)
               </label>
               <CompressedImageUploader
@@ -1340,7 +1384,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
             </div>
 
             {questionForm.type === 'mcq' ? (
-              <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="space-y-3 pt-2 border-t border-zinc-100 dark:border-white/[0.06]">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-extrabold">
                     الاختيارات (حدد الدائرة بجانب الإجابة الصحيحة) *
@@ -1371,8 +1415,8 @@ export const TeacherAssessmentsPage: React.FC = () => {
                     key={opt.id}
                     className={`rounded-xl border p-3 space-y-2 ${
                       questionForm.correct_option_id === opt.id
-                        ? 'border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/20'
-                        : 'border-slate-200 dark:border-slate-700'
+                        ? 'border-emerald-500/50 bg-emerald-500/[0.07]'
+                        : 'border-zinc-200/80 dark:border-white/[0.08]'
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
@@ -1395,7 +1439,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                           nextOpts[idx] = { ...opt, text: e.target.value };
                           setQuestionForm({ ...questionForm, options: nextOpts });
                         }}
-                        className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs sm:text-sm font-semibold"
+                        className="flex-1 h-10 rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 px-3 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                       />
                       {questionForm.options.length > 2 && (
                         <button
@@ -1411,7 +1455,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
                                   : questionForm.correct_option_id,
                             });
                           }}
-                          className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg"
+                          className="p-1.5 text-rose-500 hover:bg-rose-500/10 rounded-lg"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1436,7 +1480,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
               </div>
             ) : (
               <div>
-                <label className="block text-xs font-bold mb-1.5">
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                   الإجابة النموذجية (تظهر للمعلم أثناء التصحيح وللطالب بعد المراجعة)
                 </label>
                 <textarea
@@ -1446,23 +1490,23 @@ export const TeacherAssessmentsPage: React.FC = () => {
                   onChange={(e) =>
                     setQuestionForm({ ...questionForm, model_answer_text: e.target.value })
                   }
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3 text-sm"
+                  className="w-full rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                 />
               </div>
             )}
 
-            <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-zinc-100 dark:border-white/[0.06]">
               <button
                 type="button"
                 onClick={() => setQuestionModalOpen(false)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold"
+                className="px-4 h-10 rounded-full border border-zinc-200 dark:border-white/10 text-xs sm:text-sm font-bold"
               >
                 إلغاء
               </button>
               <button
                 type="submit"
                 disabled={savingQuestion}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-primary text-white text-xs sm:text-sm font-extrabold disabled:opacity-60"
+                className="inline-flex items-center gap-2 px-6 h-10 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-extrabold shadow-md shadow-brand-primary/20 disabled:opacity-60"
               >
                 {savingQuestion && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>حفظ السؤال</span>

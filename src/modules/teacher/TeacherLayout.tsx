@@ -59,23 +59,23 @@ export const TeacherLayout: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex print:block bg-slate-50 dark:bg-slate-950 print:bg-white text-slate-900 dark:text-slate-100 print:text-black">
+    <div className="min-h-screen flex print:block bg-[#fafafa] dark:bg-[#09090b] print:bg-white text-zinc-900 dark:text-zinc-100 print:text-black">
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:flex-col lg:w-72 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shrink-0 sticky top-0 h-screen">
-        <div className="h-20 px-6 flex items-center gap-3 border-b border-slate-100 dark:border-slate-800">
+      <aside className="no-print hidden lg:flex lg:flex-col lg:w-72 bg-white dark:bg-[#111114] border-l border-zinc-200/80 dark:border-white/[0.08] shrink-0 sticky top-0 h-screen">
+        <div className="h-[72px] px-6 flex items-center gap-3 border-b border-zinc-100 dark:border-white/[0.06]">
           {tenant.logo_url ? (
             <img
               src={tenant.logo_url}
               alt={tenant.brand_name}
-              className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700"
+              className="w-10 h-10 rounded-xl object-cover border border-zinc-200/80 dark:border-white/10"
             />
           ) : (
-            <div className="w-10 h-10 rounded-xl bg-brand-primary text-white flex items-center justify-center shrink-0">
-              <GraduationCap className="w-6 h-6" />
+            <div className="w-10 h-10 rounded-xl bg-brand-primary text-white flex items-center justify-center shrink-0 shadow-md shadow-brand-primary/20">
+              <GraduationCap className="w-5 h-5" />
             </div>
           )}
           <div className="min-w-0">
-            <p className="font-black text-sm text-slate-900 dark:text-white truncate">
+            <p className="font-extrabold tracking-tight text-sm text-zinc-900 dark:text-zinc-50 truncate">
               {tenant.brand_name}
             </p>
             <p className="text-[11px] font-bold text-brand-primary">لوحة تحكم المعلم</p>
@@ -93,8 +93,8 @@ export const TeacherLayout: React.FC = () => {
                 className={({ isActive }) =>
                   `flex items-center justify-between gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
                     isActive
-                      ? 'bg-brand-primary text-white shadow-md shadow-brand-primary/20'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      ? 'bg-brand-primary/[0.09] text-brand-primary ring-1 ring-inset ring-brand-primary/20'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100/70 dark:hover:bg-white/[0.04]'
                   }`
                 }
               >
@@ -103,7 +103,7 @@ export const TeacherLayout: React.FC = () => {
                   <span>{item.label}</span>
                 </span>
                 {item.badge !== undefined && (
-                  <span className="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[11px] font-black">
+                  <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/25 text-[11px] font-extrabold tabular-nums">
                     {item.badge}
                   </span>
                 )}
@@ -112,10 +112,10 @@ export const TeacherLayout: React.FC = () => {
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+        <div className="p-4 border-t border-zinc-100 dark:border-white/[0.06] space-y-2">
           <Link
             to="/"
-            className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors"
+            className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-zinc-50 dark:bg-white/[0.04] hover:bg-zinc-100 dark:hover:bg-white/[0.08] text-xs font-bold text-zinc-700 dark:text-zinc-200 transition-colors"
           >
             <span>معاينة الصفحة الرئيسية</span>
             <ExternalLink className="w-3.5 h-3.5 text-brand-primary" />
@@ -123,7 +123,7 @@ export const TeacherLayout: React.FC = () => {
           <button
             type="button"
             onClick={() => void handleSignOut()}
-            className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+            className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors"
           >
             <LogOut className="w-4 h-4" />
             <span>تسجيل الخروج</span>
@@ -134,22 +134,22 @@ export const TeacherLayout: React.FC = () => {
       {/* Mobile Drawer Overlay */}
       {mobileMenuOpen && (
         <div
-          className="no-print fixed inset-0 z-50 lg:hidden bg-slate-950/60 backdrop-blur-sm"
+          className="no-print fixed inset-0 z-50 lg:hidden bg-black/60 backdrop-blur-sm"
           onClick={() => setMobileMenuOpen(false)}
         >
           <aside
-            className="w-72 h-full bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between"
+            className="w-72 h-full bg-white dark:bg-[#111114] border-l border-zinc-200/80 dark:border-white/[0.08] p-4 flex flex-col justify-between"
             onClick={(e) => e.stopPropagation()}
           >
             <div>
-              <div className="flex items-center justify-between pb-4 mb-4 border-b border-slate-100 dark:border-slate-800">
-                <span className="font-black text-base text-slate-900 dark:text-white">
+              <div className="flex items-center justify-between pb-4 mb-4 border-b border-zinc-100 dark:border-white/[0.06]">
+                <span className="font-extrabold tracking-tight text-base text-zinc-900 dark:text-white">
                   {tenant.brand_name}
                 </span>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-white/[0.06]"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -164,10 +164,10 @@ export const TeacherLayout: React.FC = () => {
                       end={item.end}
                       onClick={() => setMobileMenuOpen(false)}
                       className={({ isActive }) =>
-                        `flex items-center justify-between gap-3 px-4 py-3 rounded-xl text-sm font-bold ${
+                        `flex items-center justify-between gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
                           isActive
-                            ? 'bg-brand-primary text-white'
-                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            ? 'bg-brand-primary/[0.09] text-brand-primary ring-1 ring-inset ring-brand-primary/20'
+                            : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/[0.04]'
                         }`
                       }
                     >
@@ -176,7 +176,7 @@ export const TeacherLayout: React.FC = () => {
                         <span>{item.label}</span>
                       </span>
                       {item.badge !== undefined && (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-500 text-white text-[11px] font-black">
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/25 text-[11px] font-extrabold tabular-nums">
                           {item.badge}
                         </span>
                       )}
@@ -186,19 +186,19 @@ export const TeacherLayout: React.FC = () => {
               </nav>
             </div>
 
-            <div className="space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800">
+            <div className="space-y-2 pt-4 border-t border-zinc-100 dark:border-white/[0.06]">
               <Link
                 to="/"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold"
+                className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-zinc-100 dark:bg-white/[0.05] text-xs font-bold"
               >
                 <span>معاينة الموقع العام</span>
-                <ExternalLink className="w-3.5 h-3.5" />
+                <ExternalLink className="w-3.5 h-3.5 text-brand-primary" />
               </Link>
               <button
                 type="button"
                 onClick={() => void handleSignOut()}
-                className="w-full flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-rose-600"
+                className="w-full flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400"
               >
                 <LogOut className="w-4 h-4" />
                 <span>تسجيل الخروج</span>
@@ -210,34 +210,36 @@ export const TeacherLayout: React.FC = () => {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 print:block">
-        <header className="no-print sticky top-0 z-30 h-16 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-8 flex items-center justify-between gap-3">
+        <header className="no-print sticky top-0 z-30 h-16 bg-white/80 dark:bg-[#09090b]/80 backdrop-blur-xl border-b border-zinc-200/80 dark:border-white/[0.08] px-4 sm:px-8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-800"
+              className="lg:hidden p-2 rounded-xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#111114]"
               aria-label="فتح القائمة"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <h2 className="text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-100">
+            <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
               إدارة المنصة التعليمية
             </h2>
           </div>
 
           <div className="flex items-center gap-2.5">
             {profile && (
-              <div className="hidden sm:block text-left">
-                <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+              <div className="hidden sm:block text-left pl-3 border-l border-zinc-200/80 dark:border-white/[0.08]">
+                <p className="text-xs font-extrabold text-zinc-900 dark:text-zinc-50">
                   {profile.full_name}
                 </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">{profile.phone}</p>
+                <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                  {profile.phone}
+                </p>
               </div>
             )}
             <button
               type="button"
               onClick={toggleMode}
-              className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-brand-primary transition-colors"
+              className="w-9 h-9 rounded-full border border-zinc-200/80 dark:border-white/10 bg-zinc-100/70 dark:bg-white/[0.04] hover:border-brand-primary/50 flex items-center justify-center transition-colors"
               aria-label="تبديل الوضع الليلي"
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -252,4 +254,3 @@ export const TeacherLayout: React.FC = () => {
     </div>
   );
 };
-

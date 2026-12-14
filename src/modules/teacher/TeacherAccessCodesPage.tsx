@@ -16,7 +16,7 @@ import { useTenant } from '@/core/tenant/TenantProvider';
 import type { AccessCode, Course } from '@/core/types/database';
 import { formatArabicDate } from '@/core/utils/egyptianAcademic';
 import { Modal } from '@/core/components/Modal';
-import { LoadingScreen } from '@/core/components/LoadingScreen';
+import { TableSkeletonRows } from '@/core/components/Skeleton';
 import { useToast } from '@/core/components/ToastProvider';
 
 interface EnrichedAccessCode extends AccessCode {
@@ -278,6 +278,7 @@ export const TeacherAccessCodesPage: React.FC = () => {
     try {
       await navigator.clipboard.writeText(item.code);
       setCopiedId(item.id);
+      toast.success(`تم نسخ الكود (${item.code}) إلى الحافظة`);
       window.setTimeout(() => setCopiedId(null), 1800);
     } catch {
       toast.error('تعذر نسخ الكود');
@@ -315,10 +316,10 @@ export const TeacherAccessCodesPage: React.FC = () => {
       <div className="no-print space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+            <h1 className="text-2xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50">
               إدارة أكواد التفعيل والطباعة
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
               ولّد دفعات الأكواد للكورسات، صدّرها لملف Excel (CSV)، أو اطبعها ككروت A4 جاهزة للقص
             </p>
           </div>
@@ -327,7 +328,7 @@ export const TeacherAccessCodesPage: React.FC = () => {
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-bold hover:border-brand-primary transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#111114] text-zinc-800 dark:text-zinc-100 text-xs sm:text-sm font-bold hover:border-brand-primary/50 transition-colors"
             >
               <Download className="w-4 h-4 text-brand-primary" />
               <span>تصدير CSV</span>
@@ -336,7 +337,7 @@ export const TeacherAccessCodesPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setPrintPreviewMode((p) => !p)}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs sm:text-sm font-bold hover:border-brand-primary transition-colors"
+              className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#111114] text-zinc-800 dark:text-zinc-100 text-xs sm:text-sm font-bold hover:border-brand-primary/50 transition-colors"
             >
               <Printer className="w-4 h-4 text-brand-primary" />
               <span>{printPreviewMode ? 'عرض الجدول' : 'معاينة كروت A4'}</span>
@@ -345,7 +346,7 @@ export const TeacherAccessCodesPage: React.FC = () => {
             <button
               type="button"
               onClick={handlePrintA4}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs sm:text-sm font-extrabold hover:opacity-95 transition-opacity"
+              className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full bg-zinc-900 dark:bg-zinc-800 text-white text-xs sm:text-sm font-extrabold hover:opacity-95 transition-opacity tabular-nums"
             >
               <Printer className="w-4 h-4" />
               <span>طباعة A4 ({printableCodes.length})</span>
@@ -354,7 +355,7 @@ export const TeacherAccessCodesPage: React.FC = () => {
             <button
               type="button"
               onClick={openGenerateModal}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-brand-primary text-white text-xs sm:text-sm font-extrabold shadow-sm hover:opacity-95 transition-opacity"
+              className="inline-flex items-center gap-1.5 px-5 h-10 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-extrabold shadow-md shadow-brand-primary/20 hover:opacity-95 transition-opacity"
             >
               <Plus className="w-4 h-4" />
               <span>توليد دفعة أكواد</span>
@@ -363,22 +364,22 @@ export const TeacherAccessCodesPage: React.FC = () => {
         </div>
 
         {/* Filter Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+        <div className="surface-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 rounded-2xl p-4">
           <div className="lg:col-span-2 relative">
-            <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-zinc-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               placeholder="ابحث بالكود، اسم الدفعة، أو اسم/رقم الطالب..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white pr-10 pl-4 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary"
+              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 pr-10 pl-4 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary transition-all"
             />
           </div>
 
           <select
             value={filterCourseId}
             onChange={(e) => setFilterCourseId(e.target.value)}
-            className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary"
+            className="h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
           >
             <option value="all">جميع الكورسات</option>
             {courses.map((c) => (
@@ -391,7 +392,7 @@ export const TeacherAccessCodesPage: React.FC = () => {
           <select
             value={filterBatch}
             onChange={(e) => setFilterBatch(e.target.value)}
-            className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary"
+            className="h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
           >
             <option value="all">جميع الدفعات</option>
             {distinctBatches.map((batch) => (
@@ -404,7 +405,7 @@ export const TeacherAccessCodesPage: React.FC = () => {
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value as 'all' | 'unused' | 'used')}
-            className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary"
+            className="h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
           >
             <option value="all">كل الحالات ({codes.length})</option>
             <option value="unused">متاح غير مستخدم</option>
@@ -415,77 +416,94 @@ export const TeacherAccessCodesPage: React.FC = () => {
         {/* Standard Screen Table (when not in Print Preview mode) */}
         {!printPreviewMode &&
           (isLoading ? (
-            <LoadingScreen fullScreen={false} message="جاري تحميل أكواد التفعيل..." />
+            <TableSkeletonRows rows={6} columns={6} />
           ) : filteredCodes.length === 0 ? (
-            <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-12 text-center space-y-3">
-              <KeyRound className="w-11 h-11 text-slate-400 mx-auto" />
-              <p className="font-extrabold">لا توجد أكواد مطابقة لمعايير البحث</p>
+            <div className="surface-card rounded-3xl p-12 text-center space-y-4">
+              <div className="w-14 h-14 rounded-2xl bg-zinc-100 dark:bg-white/[0.06] text-zinc-400 flex items-center justify-center mx-auto">
+                <KeyRound className="w-7 h-7" />
+              </div>
+              <div className="space-y-1">
+                <p className="font-extrabold text-zinc-900 dark:text-zinc-100">
+                  لا توجد أكواد مطابقة لمعايير البحث
+                </p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  ولّد دفعة أكواد جديدة أو غيّر فلاتر البحث الحالية.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openGenerateModal}
+                className="inline-flex items-center gap-1.5 px-5 h-10 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-bold shadow-md shadow-brand-primary/20"
+              >
+                <Plus className="w-4 h-4" />
+                <span>توليد دفعة أكواد</span>
+              </button>
             </div>
           ) : (
-            <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+            <div className="surface-card rounded-2xl overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-right text-sm">
-                  <thead className="bg-slate-50 dark:bg-slate-800/80 text-xs font-extrabold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+                  <thead className="bg-zinc-50/80 dark:bg-zinc-900/70 text-xs font-extrabold text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/80 dark:border-white/[0.08]">
                     <tr>
-                      <th className="px-4 py-3.5">كود التفعيل</th>
-                      <th className="px-4 py-3.5">الكورس</th>
-                      <th className="px-4 py-3.5">الدفعة</th>
-                      <th className="px-4 py-3.5">الحالة</th>
-                      <th className="px-4 py-3.5">استُخدم بواسطة</th>
-                      <th className="px-4 py-3.5">إجراءات</th>
+                      <th className="px-5 py-4">كود التفعيل</th>
+                      <th className="px-5 py-4">الكورس</th>
+                      <th className="px-5 py-4">الدفعة</th>
+                      <th className="px-5 py-4">الحالة</th>
+                      <th className="px-5 py-4">استُخدم بواسطة</th>
+                      <th className="px-5 py-4">إجراءات</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
                     {filteredCodes.map((item) => (
                       <tr
                         key={item.id}
-                        className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                        className="hover:bg-zinc-50/70 dark:hover:bg-white/[0.02] transition-colors"
                       >
-                        <td className="px-4 py-3">
+                        <td className="px-5 py-3.5">
                           <span
                             dir="ltr"
-                            className="inline-block font-mono text-xs sm:text-sm font-black px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 tracking-wider"
+                            className="inline-block font-mono text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-white/[0.07] text-zinc-900 dark:text-zinc-100 tracking-wider"
                           >
                             {item.code}
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-bold max-w-xs truncate text-slate-900 dark:text-white">
+                        <td className="px-5 py-3.5 font-bold max-w-xs truncate text-zinc-900 dark:text-zinc-50">
                           {item.courses?.title || '—'}
                         </td>
-                        <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">
+                        <td className="px-5 py-3.5 text-xs text-zinc-500 dark:text-zinc-400">
                           {item.batch_label || '—'}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-5 py-3.5">
                           {item.is_used ? (
-                            <span className="px-2.5 py-1 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold">
+                            <span className="px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-300 text-xs font-bold">
                               مستخدم
                             </span>
                           ) : (
-                            <span className="px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold">
+                            <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-xs font-extrabold">
                               متاح
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-xs">
+                        <td className="px-5 py-3.5 text-xs">
                           {item.is_used && item.profiles ? (
                             <div>
-                              <p className="font-bold text-slate-900 dark:text-white">
+                              <p className="font-bold text-zinc-900 dark:text-zinc-50">
                                 {item.profiles.full_name}
                               </p>
-                              <p className="text-slate-500 dark:text-slate-400">
+                              <p className="text-zinc-500 dark:text-zinc-400 tabular-nums">
                                 {item.profiles.phone} • {formatArabicDate(item.used_at, true)}
                               </p>
                             </div>
                           ) : (
-                            <span className="text-slate-400">—</span>
+                            <span className="text-zinc-400">—</span>
                           )}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-5 py-3.5">
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => void handleCopyCode(item)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold hover:border-brand-primary transition-colors"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-zinc-200 dark:border-white/10 text-xs font-bold hover:border-brand-primary/50 transition-colors"
                             >
                               {copiedId === item.id ? (
                                 <>
@@ -503,7 +521,7 @@ export const TeacherAccessCodesPage: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => void handleDeleteUnusedCode(item)}
-                                className="p-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                className="p-1.5 rounded-full text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors"
                                 title="حذف الكود"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -522,16 +540,16 @@ export const TeacherAccessCodesPage: React.FC = () => {
 
       {/* Print-Ready Monochrome A4 Cuttable Cards Grid (Paginated 18 cards = 3x6 per A4 sheet!) */}
       <div className={printPreviewMode ? 'block' : 'hidden print-only'}>
-        <div className="bg-white text-black p-4 sm:p-6 rounded-2xl border border-slate-300 print:border-0 print:p-0 print:rounded-none">
-          <div className="no-print mb-4 pb-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs font-bold text-slate-700">
+        <div className="bg-white text-black p-4 sm:p-6 rounded-2xl border border-zinc-300 print:border-0 print:p-0 print:rounded-none">
+          <div className="no-print mb-4 pb-3 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs font-bold text-zinc-700">
               معاينة طباعة A4 أبيض وأسود — {printableCodes.length} كارت ({printablePages.length}{' '}
               {printablePages.length === 1 ? 'صفحة A4' : 'صفحات A4'}، 18 كارت لكل صفحة دون تقطيع)
             </p>
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-black text-white text-xs font-extrabold hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-black text-white text-xs font-extrabold hover:bg-zinc-800 transition-colors"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>إرسال للطابعة الآن</span>
@@ -588,13 +606,13 @@ export const TeacherAccessCodesPage: React.FC = () => {
       >
         <form onSubmit={handleBulkGenerate} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
               الكورس المستهدف *
             </label>
             <select
               value={targetCourseId}
               onChange={(e) => setTargetCourseId(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary"
+              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
               required
             >
               {courses.map((c) => (
@@ -607,7 +625,7 @@ export const TeacherAccessCodesPage: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                 بادئة الكود (حروف إنجليزية/أرقام)
               </label>
               <input
@@ -617,12 +635,12 @@ export const TeacherAccessCodesPage: React.FC = () => {
                 placeholder="PHYS3"
                 value={prefix}
                 onChange={(e) => setPrefix(e.target.value.toUpperCase())}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2.5 text-left text-sm font-mono font-bold uppercase focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 px-3 text-left text-sm font-mono font-bold uppercase focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                 عدد الأكواد (1 - 500) *
               </label>
               <input
@@ -631,21 +649,21 @@ export const TeacherAccessCodesPage: React.FC = () => {
                 max={500}
                 value={quantity}
                 onChange={(e) => setQuantity(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2.5 text-sm font-extrabold focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 px-3 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                 required
               />
             </div>
           </div>
 
-          <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 flex items-center justify-between text-xs">
-            <span className="font-bold text-slate-500 dark:text-slate-400">معاينة شكل الكود:</span>
-            <span dir="ltr" className="font-mono font-black text-brand-primary tracking-wider">
+          <div className="rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between text-xs">
+            <span className="font-bold text-zinc-500 dark:text-zinc-400">معاينة شكل الكود:</span>
+            <span dir="ltr" className="font-mono font-extrabold text-brand-primary tracking-wider">
               {codeFormatPreview}
             </span>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
               اسم الدفعة / السنتر
             </label>
             <input
@@ -653,22 +671,22 @@ export const TeacherAccessCodesPage: React.FC = () => {
               placeholder="مثال: سنتر مدينة نصر - دفعة أكتوبر"
               value={batchLabel}
               onChange={(e) => setBatchLabel(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary"
+              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 px-3.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
             />
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex justify-end gap-2.5 pt-3 border-t border-zinc-100 dark:border-white/[0.06]">
             <button
               type="button"
               onClick={() => setGenerateModalOpen(false)}
-              className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold"
+              className="px-4 h-10 rounded-full border border-zinc-200 dark:border-white/10 text-xs sm:text-sm font-bold"
             >
               إلغاء
             </button>
             <button
               type="submit"
               disabled={generating}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-primary text-white text-xs sm:text-sm font-extrabold disabled:opacity-60"
+              className="inline-flex items-center gap-2 px-6 h-10 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-extrabold shadow-md shadow-brand-primary/20 disabled:opacity-60"
             >
               {generating && <Loader2 className="w-4 h-4 animate-spin" />}
               <span>توليد الأكواد الآن</span>

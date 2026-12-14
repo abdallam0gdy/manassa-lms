@@ -38,7 +38,7 @@ import {
   STUDY_MODE_OPTIONS,
 } from '@/core/utils/egyptianAcademic';
 import { Modal } from '@/core/components/Modal';
-import { LoadingScreen } from '@/core/components/LoadingScreen';
+import { TableSkeletonRows } from '@/core/components/Skeleton';
 import { useToast } from '@/core/components/ToastProvider';
 
 function formatWhatsAppEgyptUrl(rawPhone: string): string {
@@ -359,23 +359,23 @@ export const TeacherStudentsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50">
             إدارة الطلاب والأجهزة المسجلة
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1">
             ابحث عن الطلاب، راجع أرقام أولياء الأمور، تحكم في الأجهزة المسموحة، وامنح أو اسحب الكورسات
           </p>
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
-          <span>
+        <div className="flex items-center gap-2 text-xs font-bold text-zinc-500 dark:text-zinc-400 tabular-nums">
+          <span className="px-3 py-1.5 rounded-full surface-card">
             المعروض: {filteredStudents.length} من {students.length} طالب
           </span>
           {hasActiveFilters && (
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-brand-primary hover:opacity-90"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-brand-primary/[0.08] text-brand-primary ring-1 ring-inset ring-brand-primary/20 hover:bg-brand-primary/15 transition-colors"
             >
               <RotateCcw className="w-3 h-3" />
               <span>مسح الفلاتر</span>
@@ -385,15 +385,15 @@ export const TeacherStudentsPage: React.FC = () => {
       </div>
 
       {/* Search & Filters */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4">
+      <div className="surface-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 rounded-2xl p-4">
         <div className="sm:col-span-2 relative">
-          <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-zinc-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             placeholder="بحث بالاسم، موبايل الطالب، أو ولي الأمر..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white pr-10 pl-4 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary"
+            className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 pr-10 pl-4 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary transition-all"
           />
         </div>
 
@@ -404,7 +404,7 @@ export const TeacherStudentsPage: React.FC = () => {
             setFilterGrade(next);
             if (next === '1sec') setFilterTrack('all');
           }}
-          className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary"
+          className="h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
         >
           <option value="all">كل الصفوف</option>
           {GRADE_LEVEL_OPTIONS.map((g) => (
@@ -417,7 +417,7 @@ export const TeacherStudentsPage: React.FC = () => {
         <select
           value={filterEduType}
           onChange={(e) => setFilterEduType(e.target.value as EducationType | 'all')}
-          className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary"
+          className="h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
         >
           <option value="all">عربي ولغات</option>
           {EDUCATION_TYPE_OPTIONS.map((edu) => (
@@ -431,7 +431,7 @@ export const TeacherStudentsPage: React.FC = () => {
           value={filterTrack}
           onChange={(e) => setFilterTrack(e.target.value)}
           disabled={filterGrade === '1sec'}
-          className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary disabled:opacity-50"
+          className="h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary disabled:opacity-50"
         >
           <option value="all">{filterGrade === '1sec' ? 'عام (1ث)' : 'جميع الشُعب'}</option>
           {filterTrackOptions.map((t) => (
@@ -444,7 +444,7 @@ export const TeacherStudentsPage: React.FC = () => {
         <select
           value={filterStudyMode}
           onChange={(e) => setFilterStudyMode(e.target.value as StudyMode | 'all')}
-          className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary"
+          className="h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
         >
           <option value="all">أونلاين وسنتر</option>
           {STUDY_MODE_OPTIONS.map((mode) => (
@@ -457,68 +457,82 @@ export const TeacherStudentsPage: React.FC = () => {
 
       {/* Students Table */}
       {isLoading ? (
-        <LoadingScreen fullScreen={false} message="جاري تحميل قائمة الطلاب..." />
+        <TableSkeletonRows rows={6} columns={7} />
       ) : filteredStudents.length === 0 ? (
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-12 text-center space-y-3">
-          <Users className="w-11 h-11 text-slate-400 mx-auto" />
-          <p className="font-extrabold">لا يوجد طلاب مطابقون لمعايير البحث</p>
+        <div className="surface-card rounded-3xl p-12 text-center space-y-3">
+          <div className="w-14 h-14 rounded-2xl bg-zinc-100 dark:bg-white/[0.06] text-zinc-400 flex items-center justify-center mx-auto">
+            <Users className="w-7 h-7" />
+          </div>
+          <p className="font-extrabold text-zinc-900 dark:text-zinc-100">
+            لا يوجد طلاب مطابقون لمعايير البحث
+          </p>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-brand-primary/10 text-brand-primary text-xs font-bold"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>مسح جميع الفلاتر</span>
+            </button>
+          )}
         </div>
       ) : (
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+        <div className="surface-card rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-right text-sm">
-              <thead className="bg-slate-50 dark:bg-slate-800/80 text-xs font-extrabold text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+              <thead className="bg-zinc-50/80 dark:bg-zinc-900/70 text-xs font-extrabold text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/80 dark:border-white/[0.08]">
                 <tr>
-                  <th className="px-4 py-3.5">اسم الطالب</th>
-                  <th className="px-4 py-3.5">هاتف الطالب / ولي الأمر</th>
-                  <th className="px-4 py-3.5">الصف والشعبة</th>
-                  <th className="px-4 py-3.5">الحضور</th>
-                  <th className="px-4 py-3.5">حد الأجهزة</th>
-                  <th className="px-4 py-3.5">الحالة</th>
-                  <th className="px-4 py-3.5">الإدارة</th>
+                  <th className="px-5 py-4">اسم الطالب</th>
+                  <th className="px-5 py-4">هاتف الطالب / ولي الأمر</th>
+                  <th className="px-5 py-4">الصف والشعبة</th>
+                  <th className="px-5 py-4">الحضور</th>
+                  <th className="px-5 py-4">حد الأجهزة</th>
+                  <th className="px-5 py-4">الحالة</th>
+                  <th className="px-5 py-4">الإدارة</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
                 {filteredStudents.map((st) => (
                   <tr
                     key={st.id}
-                    className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                    className="hover:bg-zinc-50/70 dark:hover:bg-white/[0.02] transition-colors"
                   >
-                    <td className="px-4 py-3.5">
-                      <p className="font-extrabold text-slate-900 dark:text-white">
+                    <td className="px-5 py-4">
+                      <p className="font-extrabold text-zinc-900 dark:text-zinc-50">
                         {st.full_name}
                       </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
                         سُجل: {formatArabicDate(st.created_at)}
                       </p>
                     </td>
 
-                    <td className="px-4 py-3.5 text-xs font-mono">
-                      <p className="font-bold text-slate-800 dark:text-slate-200">{st.phone}</p>
+                    <td className="px-5 py-4 text-xs font-mono tabular-nums">
+                      <p className="font-bold text-zinc-800 dark:text-zinc-200">{st.phone}</p>
                       {st.parent_phone && (
-                        <p className="text-slate-500 dark:text-slate-400">
+                        <p className="text-zinc-500 dark:text-zinc-400 mt-0.5">
                           ولي الأمر: {st.parent_phone}
                         </p>
                       )}
                     </td>
 
-                    <td className="px-4 py-3.5 text-xs">
+                    <td className="px-5 py-4 text-xs">
                       <span className="font-extrabold text-brand-primary">
                         {getGradeLabel(st.grade_level, true)}
                       </span>{' '}
-                      • <span>{getEducationTypeLabel(st.education_type)}</span>
+                      • <span className="text-zinc-600 dark:text-zinc-300">{getEducationTypeLabel(st.education_type)}</span>
                       {st.academic_track && (
-                        <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+                        <p className="text-zinc-500 dark:text-zinc-400 mt-0.5">
                           {getTrackLabel(st.academic_track, tenant.settings.academic_tracks)}
                         </p>
                       )}
                     </td>
 
-                    <td className="px-4 py-3.5 text-xs font-bold text-slate-700 dark:text-slate-300">
+                    <td className="px-5 py-4 text-xs font-bold text-zinc-700 dark:text-zinc-300">
                       {getStudyModeLabel(st.study_mode)}
                     </td>
 
-                    <td className="px-4 py-3.5 text-xs font-extrabold">
+                    <td className="px-5 py-4 text-xs font-extrabold tabular-nums">
                       {st.max_devices_override ?? tenant.settings.default_max_devices} جهاز
                       {st.max_devices_override !== null && (
                         <span className="mr-1 text-[10px] text-amber-600 dark:text-amber-400">
@@ -527,23 +541,23 @@ export const TeacherStudentsPage: React.FC = () => {
                       )}
                     </td>
 
-                    <td className="px-4 py-3.5">
+                    <td className="px-5 py-4">
                       {st.is_banned ? (
-                        <span className="px-2.5 py-1 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 text-xs font-extrabold">
+                        <span className="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-400 ring-1 ring-inset ring-rose-500/20 text-xs font-extrabold">
                           محظور
                         </span>
                       ) : (
-                        <span className="px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold">
+                        <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-xs font-extrabold">
                           نشط
                         </span>
                       )}
                     </td>
 
-                    <td className="px-4 py-3.5">
+                    <td className="px-5 py-4">
                       <button
                         type="button"
                         onClick={() => openStudentDetails(st)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-brand-primary/10 hover:bg-brand-primary text-brand-primary hover:text-white text-xs font-extrabold transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-primary/[0.08] hover:bg-brand-primary text-brand-primary hover:text-white ring-1 ring-inset ring-brand-primary/20 text-xs font-extrabold transition-colors"
                       >
                         <Settings2 className="w-3.5 h-3.5" />
                         <span>الأجهزة والكورسات</span>
@@ -574,13 +588,13 @@ export const TeacherStudentsPage: React.FC = () => {
         {activeStudent && (
           <div className="space-y-6">
             {/* Quick Parent WhatsApp & Ban Actions Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-white/[0.08] p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <a
                   href={formatWhatsAppEgyptUrl(activeStudent.phone)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500 transition-colors"
                 >
                   <MessageCircle className="w-3.5 h-3.5" />
                   <span>واتساب الطالب</span>
@@ -590,7 +604,7 @@ export const TeacherStudentsPage: React.FC = () => {
                     href={formatWhatsAppEgyptUrl(activeStudent.parent_phone)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-600 text-emerald-700 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-500/10 transition-colors"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
                     <span>واتساب ولي الأمر</span>
@@ -602,7 +616,7 @@ export const TeacherStudentsPage: React.FC = () => {
                 type="button"
                 disabled={busyAction}
                 onClick={() => void handleToggleBan(activeStudent)}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold transition-colors disabled:opacity-60 ${
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-extrabold transition-colors disabled:opacity-60 ${
                   activeStudent.is_banned
                     ? 'bg-emerald-600 text-white hover:bg-emerald-500'
                     : 'bg-rose-600 text-white hover:bg-rose-500'
@@ -623,9 +637,9 @@ export const TeacherStudentsPage: React.FC = () => {
             </div>
 
             {/* Section 1: Registered Devices & Max Devices Override */}
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
+            <div className="rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h4 className="text-sm font-black flex items-center gap-2 text-slate-900 dark:text-white">
+                <h4 className="text-sm font-extrabold flex items-center gap-2 text-zinc-900 dark:text-zinc-50 tabular-nums">
                   <Smartphone className="w-4 h-4 text-brand-primary" />
                   <span>
                     الأجهزة المسجلة ({studentDevices.length} /{' '}
@@ -637,7 +651,7 @@ export const TeacherStudentsPage: React.FC = () => {
                   onSubmit={handleSaveDeviceOverride}
                   className="flex flex-wrap items-center gap-2"
                 >
-                  <label className="text-xs font-bold text-slate-600 dark:text-slate-400">
+                  <label className="text-xs font-bold text-zinc-500 dark:text-zinc-400">
                     حد مخصص (الافتراضي {tenant.settings.default_max_devices}):
                   </label>
                   <input
@@ -647,12 +661,12 @@ export const TeacherStudentsPage: React.FC = () => {
                     placeholder={String(tenant.settings.default_max_devices)}
                     value={overrideInput}
                     onChange={(e) => setOverrideInput(e.target.value)}
-                    className="w-16 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white px-2.5 py-1.5 text-xs font-extrabold text-center focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    className="w-16 h-9 rounded-lg border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 px-2.5 text-xs font-extrabold tabular-nums text-center focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                   />
                   <button
                     type="submit"
                     disabled={busyAction}
-                    className="px-3 py-1.5 rounded-lg bg-brand-primary text-white text-xs font-bold hover:opacity-95 disabled:opacity-60"
+                    className="px-3.5 h-9 rounded-lg bg-brand-primary text-white text-xs font-bold hover:opacity-95 disabled:opacity-60"
                   >
                     حفظ
                   </button>
@@ -661,7 +675,7 @@ export const TeacherStudentsPage: React.FC = () => {
                       type="button"
                       disabled={busyAction}
                       onClick={() => void saveDeviceOverrideValue(null)}
-                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold hover:border-brand-primary"
+                      className="px-3 h-9 rounded-lg border border-zinc-200 dark:border-white/10 text-zinc-600 dark:text-zinc-300 text-xs font-bold hover:border-brand-primary"
                     >
                       إرجاع للافتراضي
                     </button>
@@ -670,9 +684,9 @@ export const TeacherStudentsPage: React.FC = () => {
               </div>
 
               {devicesLoading ? (
-                <p className="text-xs text-slate-400">جاري تحميل الأجهزة...</p>
+                <p className="text-xs text-zinc-400">جاري تحميل الأجهزة...</p>
               ) : studentDevices.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400 py-2">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 py-2">
                   لا توجد أجهزة مرتبطة بهذا الحساب حالياً (سيرتبط أول جهاز تلقائياً عند دخول الطالب).
                 </p>
               ) : (
@@ -680,19 +694,19 @@ export const TeacherStudentsPage: React.FC = () => {
                   {studentDevices.map((dev) => (
                     <div
                       key={dev.id}
-                      className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 flex items-center justify-between gap-3"
+                      className="rounded-xl bg-zinc-50/70 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-white/[0.08] px-4 py-3 flex items-center justify-between gap-3"
                     >
                       <div>
-                        <p className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                        <p className="text-xs sm:text-sm font-extrabold text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
                           <span>{dev.device_label}</span>
                           <span
                             dir="ltr"
-                            className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                            className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300"
                           >
                             #{dev.device_id.slice(-4)}
                           </span>
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
                           آخر نشاط: {formatArabicDate(dev.last_active_at, true)} • أول تسجيل:{' '}
                           {formatArabicDate(dev.created_at)}
                         </p>
@@ -701,7 +715,7 @@ export const TeacherStudentsPage: React.FC = () => {
                         type="button"
                         disabled={busyAction}
                         onClick={() => void handleDeleteDevice(dev)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold shrink-0"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-xs font-bold shrink-0 transition-colors"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>حذف هذا الجهاز</span>
@@ -713,8 +727,8 @@ export const TeacherStudentsPage: React.FC = () => {
             </div>
 
             {/* Section 2: Enrolled Courses & Manual Grant/Revoke */}
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-4">
-              <h4 className="text-sm font-black flex items-center gap-2 text-slate-900 dark:text-white">
+            <div className="rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] p-4 sm:p-5 space-y-4">
+              <h4 className="text-sm font-extrabold flex items-center gap-2 text-zinc-900 dark:text-zinc-50 tabular-nums">
                 <BookOpen className="w-4 h-4 text-brand-primary" />
                 <span>اشتراكات الكورسات ({studentEnrollments.length})</span>
               </h4>
@@ -724,7 +738,7 @@ export const TeacherStudentsPage: React.FC = () => {
                 <select
                   value={grantCourseId}
                   onChange={(e) => setGrantCourseId(e.target.value)}
-                  className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white px-3 py-2 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                  className="flex-1 h-10 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 px-3 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                 >
                   <option value="">— اختر كورساً لمنحه للطالب يدوياً —</option>
                   {unEnrolledCourses.map((c) => (
@@ -737,7 +751,7 @@ export const TeacherStudentsPage: React.FC = () => {
                   type="button"
                   disabled={!grantCourseId || busyAction}
                   onClick={() => void handleGrantCourse()}
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-brand-primary text-white text-xs font-extrabold disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-xl bg-brand-primary text-white text-xs font-extrabold disabled:opacity-50"
                 >
                   {busyAction ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -749,9 +763,9 @@ export const TeacherStudentsPage: React.FC = () => {
               </div>
 
               {enrollmentsLoading ? (
-                <p className="text-xs text-slate-400">جاري تحميل الاشتراكات...</p>
+                <p className="text-xs text-zinc-400">جاري تحميل الاشتراكات...</p>
               ) : studentEnrollments.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-slate-400 py-2">
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 py-2">
                   الطالب غير مشترك في أي كورس حالياً.
                 </p>
               ) : (
@@ -761,13 +775,13 @@ export const TeacherStudentsPage: React.FC = () => {
                     return (
                       <div
                         key={enr.id}
-                        className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 flex items-center justify-between gap-3"
+                        className="rounded-xl bg-zinc-50/70 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-white/[0.08] px-4 py-3 flex items-center justify-between gap-3"
                       >
                         <div>
-                          <p className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+                          <p className="text-xs sm:text-sm font-extrabold text-zinc-900 dark:text-zinc-50">
                             {courseObj?.title || 'كورس تعليمي'}
                           </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
                             تاريخ الاشتراك: {formatArabicDate(enr.enrolled_at, true)}{' '}
                             {enr.access_code_id ? '• عبر كود تفعيل' : '• تفعيل يدوي من المعلم'}
                           </p>
@@ -776,7 +790,7 @@ export const TeacherStudentsPage: React.FC = () => {
                           type="button"
                           disabled={busyAction}
                           onClick={() => void handleRevokeEnrollment(enr)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-bold shrink-0"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-xs font-bold shrink-0 transition-colors"
                         >
                           <ShieldAlert className="w-3.5 h-3.5" />
                           <span>إلغاء الاشتراك</span>

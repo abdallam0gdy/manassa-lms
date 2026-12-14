@@ -96,3 +96,4 @@ export const CourseViewerSkeleton: React.FC = () => (
     </div>
   </div>
 );
+

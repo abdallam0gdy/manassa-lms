@@ -591,7 +591,7 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
     ? 'fixed inset-0 z-[100] rounded-none border-0'
     : isNativeFullscreen
     ? 'w-full h-full rounded-none border-0'
-    : 'relative w-full aspect-video rounded-2xl border border-slate-800';
+    : 'relative w-full aspect-video rounded-2xl border border-white/10';
 
   // Pluggable Bunny Stream Adapter
   if (videoProvider === 'bunny') {
@@ -755,9 +755,9 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
             : 'opacity-0 pointer-events-none'
         }`}
       >
-        {/* Seek Bar (LTR timeline for universal media intuition) */}
+      {/* Seek Bar (LTR timeline for universal media intuition) */}
         <div dir="ltr" className="flex items-center gap-2.5 sm:gap-3 mb-2.5">
-          <span className="text-[11px] sm:text-xs font-mono text-white/95 shrink-0">
+          <span className="text-[11px] sm:text-xs font-mono tabular-nums text-white/95 shrink-0">
             {formatVideoTime(currentTime)}
           </span>
           <input
@@ -780,10 +780,10 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
             }}
             onChange={handleSeekInput}
             disabled={!ready}
-            className="w-full h-2 rounded-lg accent-sky-500 cursor-pointer bg-white/30 touch-manipulation"
+            className="w-full h-1.5 rounded-full accent-brand-primary cursor-pointer bg-white/25 touch-manipulation"
             aria-label="شريط التقديم والتأخير"
           />
-          <span className="text-[11px] sm:text-xs font-mono text-white/75 shrink-0">
+          <span className="text-[11px] sm:text-xs font-mono tabular-nums text-white/75 shrink-0">
             {formatVideoTime(duration)}
           </span>
         </div>

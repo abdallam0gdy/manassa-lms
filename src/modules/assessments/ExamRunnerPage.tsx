@@ -331,6 +331,11 @@ export const ExamRunnerPage: React.FC = () => {
     [questions, isQuestionAnswered]
   );
 
+  const progressPercentage = useMemo(
+    () => (questions.length > 0 ? Math.round((answeredCount / questions.length) * 100) : 0),
+    [answeredCount, questions.length]
+  );
+
   if (loading) {
     return <LoadingScreen message="جاري تجهيز أسئلة الاختبار..." />;
   }
@@ -339,25 +344,25 @@ export const ExamRunnerPage: React.FC = () => {
     return (
       <LazyThemeShell themeKey={tenant.theme_key}>
         <div className="max-w-lg mx-auto px-4 py-16">
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 text-center shadow-lg space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center mx-auto">
+          <div className="surface-card rounded-3xl p-8 sm:p-10 text-center space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-inset ring-amber-500/20 flex items-center justify-center mx-auto">
               <AlertTriangle className="w-7 h-7" />
             </div>
-            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+            <h2 className="text-xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
               {initErrorCode === 'MAX_ATTEMPTS_REACHED'
                 ? 'تم استنفاد المحاولات المتاحة'
                 : initErrorCode === 'TIME_EXPIRED'
                 ? 'انتهى وقت الاختبار'
                 : 'لا يمكن بدء الاختبار'}
             </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed">
               {initError}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               {initCourseId ? (
                 <Link
                   to={`/student/courses/${initCourseId}`}
-                  className="px-5 py-2.5 rounded-xl bg-brand-primary text-white font-bold text-sm"
+                  className="px-6 h-10 inline-flex items-center rounded-full bg-brand-primary text-white font-bold text-sm shadow-md shadow-brand-primary/20"
                 >
                   العودة إلى الكورس
                 </Link>
@@ -365,14 +370,14 @@ export const ExamRunnerPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate(-1)}
-                  className="px-5 py-2.5 rounded-xl bg-brand-primary text-white font-bold text-sm"
+                  className="px-6 h-10 rounded-full bg-brand-primary text-white font-bold text-sm shadow-md shadow-brand-primary/20"
                 >
                   العودة للخلف
                 </button>
               )}
               <Link
                 to="/student/results"
-                className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-sm"
+                className="px-5 h-10 inline-flex items-center rounded-full border border-zinc-200 dark:border-white/10 font-bold text-sm hover:border-brand-primary/50"
               >
                 عرض نتائجي السابقة
               </Link>
@@ -388,13 +393,13 @@ export const ExamRunnerPage: React.FC = () => {
     const isPendingEssay = resultSummary.status === 'pending_review';
     return (
       <LazyThemeShell themeKey={tenant.theme_key}>
-        <div className="max-w-xl mx-auto px-4 py-12">
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 text-center shadow-xl space-y-6">
+        <div className="max-w-xl mx-auto px-4 py-14 bg-brand-glow">
+          <div className="surface-card rounded-3xl p-8 sm:p-10 text-center space-y-6">
             <div
-              className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto ${
+              className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto ring-1 ring-inset ${
                 isPendingEssay
-                  ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-600'
-                  : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600'
+                  ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-amber-500/20'
+                  : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-emerald-500/20'
               }`}
             >
               {isPendingEssay ? (
@@ -405,36 +410,36 @@ export const ExamRunnerPage: React.FC = () => {
             </div>
 
             <div>
-              <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+              <h1 className="text-2xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50">
                 تم تسليم {assessment.type === 'exam' ? 'الامتحان' : 'الواجب'} بنجاح!
               </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{assessment.title}</p>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">{assessment.title}</p>
             </div>
 
             {isPendingEssay ? (
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-200 text-xs sm:text-sm font-extrabold">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/20 text-xs sm:text-sm font-extrabold">
                 <Clock className="w-4 h-4" />
                 <span>بانتظار تصحيح الأسئلة المقالية</span>
               </div>
             ) : (
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-200 text-xs sm:text-sm font-extrabold">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-xs sm:text-sm font-extrabold">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>تم التصحيح الفوري</span>
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-5">
+            <div className="grid grid-cols-2 gap-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-white/[0.08] p-5 tabular-nums">
               <div>
-                <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                <p className="text-xs font-bold text-zinc-500 dark:text-zinc-400">
                   {isPendingEssay ? 'درجة الاختياري حتى الآن' : 'الدرجة النهائية'}
                 </p>
-                <p className="text-2xl font-black text-slate-900 dark:text-white mt-1">
+                <p className="text-2xl font-extrabold text-zinc-950 dark:text-zinc-50 mt-1">
                   {resultSummary.total_score} / {resultSummary.max_possible_score}
                 </p>
               </div>
               <div>
-                <p className="text-xs font-bold text-slate-500 dark:text-slate-400">النسبة المئوية</p>
-                <p className="text-2xl font-black text-brand-primary mt-1">
+                <p className="text-xs font-bold text-zinc-500 dark:text-zinc-400">النسبة المئوية</p>
+                <p className="text-2xl font-extrabold text-brand-primary mt-1">
                   {resultSummary.percentage}%
                 </p>
               </div>
@@ -445,7 +450,7 @@ export const ExamRunnerPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setReviewSubmissionId(resultSummary.submission_id || null)}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-brand-primary font-bold text-sm"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 h-11 rounded-full border border-zinc-200 dark:border-white/10 hover:border-brand-primary/50 font-bold text-sm transition-colors"
                 >
                   <Eye className="w-4 h-4 text-brand-primary" />
                   <span>مراجعة إجاباتي</span>
@@ -453,7 +458,7 @@ export const ExamRunnerPage: React.FC = () => {
               )}
               <Link
                 to={`/student/courses/${assessment.course_id}`}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-brand-primary text-white font-extrabold text-sm shadow-md"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 h-11 rounded-full bg-brand-primary text-white font-extrabold text-sm shadow-lg shadow-brand-primary/20 hover:opacity-95 transition-opacity"
               >
                 <span>العودة إلى محاضرات الكورس</span>
                 <ArrowLeft className="w-4 h-4" />
@@ -475,53 +480,65 @@ export const ExamRunnerPage: React.FC = () => {
   return (
     <LazyThemeShell themeKey={tenant.theme_key}>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-        {/* Sticky Exam Header Bar */}
-        <div className="sticky top-16 sm:top-20 z-30 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 p-4 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-bold text-brand-primary">
-                {assessment.type === 'exam' ? 'امتحان إلكتروني' : 'واجب تطبيقي'}
-              </span>
-              <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                المحاولة {attemptNumber} من {assessment.max_attempts}
-              </span>
-            </div>
-            <h1 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-              {assessment.title}
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-3">
-            {remainingSeconds !== null && (
-              <div
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl font-mono text-sm font-black border ${
-                  remainingSeconds <= 60
-                    ? 'bg-rose-100 dark:bg-rose-950/80 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 animate-pulse'
-                    : remainingSeconds <= 180
-                    ? 'bg-amber-100 dark:bg-amber-950/70 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300'
-                    : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100'
-                }`}
-              >
-                <Clock className="w-4 h-4" />
-                <span>{formatCountdown(remainingSeconds)}</span>
+        {/* Sticky Distraction-Free Exam Header Bar + Live Progress Track */}
+        <div className="sticky top-[72px] sm:top-20 z-30 rounded-2xl bg-white/90 dark:bg-[#111114]/90 backdrop-blur-xl border border-zinc-200/80 dark:border-white/[0.08] shadow-sm overflow-hidden mb-6">
+          <div className="p-4 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-brand-primary">
+                  {assessment.type === 'exam' ? 'امتحان إلكتروني' : 'واجب تطبيقي'}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-[11px] font-bold tabular-nums text-zinc-600 dark:text-zinc-300">
+                  المحاولة {attemptNumber} من {assessment.max_attempts}
+                </span>
               </div>
-            )}
+              <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50 mt-0.5">
+                {assessment.title}
+              </h1>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => setConfirmOpen(true)}
-              disabled={submitting || questions.length === 0}
-              className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-sm transition-colors disabled:opacity-50"
-            >
-              <Send className="w-4 h-4" />
-              <span>تسليم الإجابات</span>
-            </button>
+            <div className="flex items-center gap-3">
+              {remainingSeconds !== null && (
+                <div
+                  className={`inline-flex items-center gap-2 px-3.5 h-10 rounded-full font-mono tabular-nums text-sm font-extrabold border ${
+                    remainingSeconds <= 60
+                      ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400 animate-pulse'
+                      : remainingSeconds <= 180
+                      ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+                      : 'bg-zinc-100 dark:bg-white/[0.06] border-zinc-200/80 dark:border-white/10 text-zinc-800 dark:text-zinc-100'
+                  }`}
+                >
+                  <Clock className="w-4 h-4" />
+                  <span>{formatCountdown(remainingSeconds)}</span>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setConfirmOpen(true)}
+                disabled={submitting || questions.length === 0}
+                className="inline-flex items-center gap-2 px-5 h-10 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-600/20 transition-colors disabled:opacity-50"
+              >
+                <Send className="w-4 h-4" />
+                <span>تسليم الإجابات</span>
+              </button>
+            </div>
           </div>
+
+          {/* Slim Interactive Progress Bar */}
+          {questions.length > 0 && (
+            <div className="h-1 w-full bg-zinc-100 dark:bg-white/[0.06]">
+              <div
+                className="h-full bg-brand-primary transition-all duration-300"
+                style={{ width: `${progressPercentage}%` }}
+              />
+            </div>
+          )}
         </div>
 
         {autoSubmitFailed && (
-          <div className="mb-6 rounded-2xl border-2 border-rose-400 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/60 p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 text-xs sm:text-sm font-extrabold text-rose-800 dark:text-rose-200">
+          <div className="mb-6 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-xs sm:text-sm font-extrabold text-rose-700 dark:text-rose-200">
               <AlertTriangle className="w-5 h-5 shrink-0" />
               <span>
                 انتهى وقت الاختبار وتعذر التسليم التلقائي بسبب الاتصال! اضغط الآن لإرسال إجاباتك
@@ -532,7 +549,7 @@ export const ExamRunnerPage: React.FC = () => {
               type="button"
               disabled={submitting}
               onClick={() => void executeSubmit(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-extrabold disabled:opacity-60"
+              className="inline-flex items-center gap-2 px-4 h-10 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-extrabold disabled:opacity-60"
             >
               {submitting ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -545,34 +562,34 @@ export const ExamRunnerPage: React.FC = () => {
         )}
 
         {questions.length === 0 ? (
-          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center">
-            <FileCheck2 className="w-10 h-10 text-slate-400 mx-auto mb-2" />
-            <p className="font-bold text-slate-700 dark:text-slate-200">
+          <div className="surface-card rounded-2xl p-10 text-center">
+            <FileCheck2 className="w-10 h-10 text-zinc-400 mx-auto mb-2" />
+            <p className="font-bold text-zinc-700 dark:text-zinc-200">
               لم يضف المعلم أسئلة لهذا الاختبار بعد.
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Active Question Card */}
-            <div className="lg:col-span-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-7 shadow-sm space-y-6">
+            <div className="lg:col-span-8 surface-card rounded-2xl p-5 sm:p-8 space-y-6">
               {activeQuestion && (
                 <>
-                  <div className="flex items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center justify-between gap-2 pb-4 border-b border-zinc-100 dark:border-white/[0.06]">
                     <div className="flex items-center gap-2">
-                      <span className="px-3 py-1 rounded-lg bg-brand-primary text-white text-xs font-extrabold">
+                      <span className="px-3 py-1 rounded-full bg-brand-primary text-white text-xs font-extrabold tabular-nums">
                         السؤال {currentIdx + 1} من {questions.length}
                       </span>
-                      <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300">
+                      <span className="px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-xs font-bold text-zinc-600 dark:text-zinc-300">
                         {activeQuestion.type === 'mcq' ? 'اختيار من متعدد' : 'سؤال مقالي'}
                       </span>
                     </div>
-                    <span className="text-xs font-extrabold text-brand-primary">
+                    <span className="px-2.5 py-1 rounded-full bg-brand-primary/[0.08] text-brand-primary ring-1 ring-inset ring-brand-primary/20 text-xs font-extrabold tabular-nums">
                       {activeQuestion.points} {activeQuestion.points === 1 ? 'درجة' : 'درجات'}
                     </span>
                   </div>
 
                   <div className="space-y-4">
-                    <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-relaxed whitespace-pre-wrap">
+                    <p className="text-base sm:text-lg font-bold text-zinc-950 dark:text-zinc-50 leading-relaxed whitespace-pre-wrap">
                       {activeQuestion.question_text}
                     </p>
 
@@ -582,16 +599,16 @@ export const ExamRunnerPage: React.FC = () => {
                           src={activeQuestion.question_image_url}
                           alt="رسم توضيحي للسؤال"
                           onClick={() => setZoomImage(activeQuestion.question_image_url)}
-                          className="max-h-72 rounded-xl border border-slate-200 dark:border-slate-700 bg-white cursor-zoom-in"
+                          className="max-h-72 rounded-xl border border-zinc-200 dark:border-white/10 bg-white cursor-zoom-in"
                         />
-                        <p className="text-[11px] text-slate-400 mt-1">
+                        <p className="text-[11px] text-zinc-400 mt-1.5">
                           اضغط على الصورة لتكبيرها بوضوح
                         </p>
                       </div>
                     )}
                   </div>
 
-                  {/* Answer Input Area */}
+                  {/* Interactive Answer Cards */}
                   {activeQuestion.type === 'mcq' ? (
                     <div className="space-y-3 pt-2">
                       {(activeQuestion.options || []).map((opt, optIndex) => {
@@ -615,21 +632,21 @@ export const ExamRunnerPage: React.FC = () => {
                             }
                             className={`w-full text-right rounded-2xl border p-4 transition-all flex items-start gap-3.5 ${
                               selected
-                                ? 'border-brand-primary bg-brand-primary/10 ring-2 ring-brand-primary/30'
-                                : 'border-slate-200 dark:border-slate-800 hover:border-brand-primary/50 bg-slate-50/50 dark:bg-slate-800/40'
+                                ? 'border-brand-primary bg-brand-primary/[0.06] ring-2 ring-brand-primary/25 shadow-sm'
+                                : 'border-zinc-200/80 dark:border-white/[0.08] hover:border-brand-primary/40 bg-zinc-50/50 dark:bg-zinc-900/40'
                             }`}
                           >
                             <span
-                              className={`w-7 h-7 rounded-lg text-xs font-black flex items-center justify-center shrink-0 mt-0.5 ${
+                              className={`w-8 h-8 rounded-xl text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
                                 selected
-                                  ? 'bg-brand-primary text-white'
-                                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                                  ? 'bg-brand-primary text-white shadow-sm'
+                                  : 'bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-300'
                               }`}
                             >
                               {arabicLetters[optIndex] || optIndex + 1}
                             </span>
                             <div className="flex-1 space-y-2">
-                              <span className="block text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
+                              <span className="block text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-50 leading-relaxed">
                                 {opt.text}
                               </span>
                               {opt.image_url && (
@@ -640,7 +657,7 @@ export const ExamRunnerPage: React.FC = () => {
                                     e.stopPropagation();
                                     setZoomImage(opt.image_url);
                                   }}
-                                  className="max-h-36 rounded-lg border border-slate-200 bg-white cursor-zoom-in"
+                                  className="max-h-36 rounded-lg border bg-white cursor-zoom-in"
                                 />
                               )}
                             </div>
@@ -651,7 +668,7 @@ export const ExamRunnerPage: React.FC = () => {
                   ) : (
                     <div className="space-y-4 pt-2">
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                        <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                           اكتب خطوات الإجابة هنا:
                         </label>
                         <textarea
@@ -669,13 +686,13 @@ export const ExamRunnerPage: React.FC = () => {
                               },
                             }))
                           }
-                          className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                          className="w-full rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 p-3.5 text-sm font-medium text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary transition-all"
                         />
                       </div>
 
                       {tenant.features.allow_essay_image_upload && profile && (
                         <div>
-                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                          <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                             أو ارفع صورة واضحة لخطوات الحل بخط يدك (اختياري):
                           </label>
                           <CompressedImageUploader
@@ -701,12 +718,12 @@ export const ExamRunnerPage: React.FC = () => {
                   )}
 
                   {/* Next / Prev Navigation */}
-                  <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center justify-between pt-5 border-t border-zinc-100 dark:border-white/[0.06]">
                     <button
                       type="button"
                       disabled={currentIdx === 0}
                       onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold disabled:opacity-40 hover:border-brand-primary transition-colors"
+                      className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full border border-zinc-200 dark:border-white/10 text-xs sm:text-sm font-bold disabled:opacity-40 hover:border-brand-primary/50 transition-colors"
                     >
                       <ArrowRight className="w-4 h-4" />
                       <span>السؤال السابق</span>
@@ -718,7 +735,7 @@ export const ExamRunnerPage: React.FC = () => {
                         onClick={() =>
                           setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))
                         }
-                        className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-brand-primary text-white text-xs sm:text-sm font-bold hover:opacity-95 transition-opacity"
+                        className="inline-flex items-center gap-1.5 px-5 h-10 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-bold shadow-md shadow-brand-primary/20 hover:opacity-95 transition-opacity"
                       >
                         <span>السؤال التالي</span>
                         <ArrowLeft className="w-4 h-4" />
@@ -727,7 +744,7 @@ export const ExamRunnerPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setConfirmOpen(true)}
-                        className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-extrabold transition-colors"
+                        className="inline-flex items-center gap-1.5 px-5 h-10 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-emerald-600/20 transition-colors"
                       >
                         <Send className="w-4 h-4" />
                         <span>إنهاء وتسليم</span>
@@ -739,17 +756,17 @@ export const ExamRunnerPage: React.FC = () => {
             </div>
 
             {/* Question Navigator Grid */}
-            <aside className="lg:col-span-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+            <aside className="lg:col-span-4 lg:sticky lg:top-40 surface-card rounded-2xl p-5 space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                <h3 className="text-sm font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
                   خريطة الأسئلة
                 </h3>
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-bold tabular-nums text-zinc-500 dark:text-zinc-400">
                   تم حل {answeredCount} من {questions.length}
                 </span>
               </div>
 
-              <div className="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-5 gap-2">
+              <div className="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-5 gap-2 tabular-nums">
                 {questions.map((q, index) => {
                   const answered = isQuestionAnswered(q);
                   const isCurrent = index === currentIdx;
@@ -760,10 +777,10 @@ export const ExamRunnerPage: React.FC = () => {
                       onClick={() => setCurrentIdx(index)}
                       className={`h-10 rounded-xl text-xs font-extrabold transition-all border ${
                         isCurrent
-                          ? 'ring-2 ring-brand-primary border-brand-primary bg-brand-primary text-white'
+                          ? 'ring-2 ring-brand-primary/30 border-brand-primary bg-brand-primary text-white shadow-sm'
                           : answered
-                          ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
-                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                          : 'border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50 dark:bg-zinc-900/60 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-white/20'
                       }`}
                     >
                       {index + 1}
@@ -772,17 +789,17 @@ export const ExamRunnerPage: React.FC = () => {
                 })}
               </div>
 
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-3 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <div className="pt-3 border-t border-zinc-100 dark:border-white/[0.06] flex flex-wrap gap-3 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded bg-brand-primary inline-block" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-brand-primary inline-block" />
                   <span>السؤال الحالي</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded bg-emerald-500 inline-block" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
                   <span>تمت الإجابة</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded bg-slate-300 dark:bg-slate-700 inline-block" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-zinc-300 dark:bg-zinc-700 inline-block" />
                   <span>بدون إجابة</span>
                 </span>
               </div>
@@ -799,13 +816,13 @@ export const ExamRunnerPage: React.FC = () => {
         maxWidthClass="max-w-md"
       >
         <div className="space-y-4">
-          <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+          <p className="text-sm text-zinc-700 dark:text-zinc-200 leading-relaxed tabular-nums">
             لقد قمت بالإجابة على <strong className="text-brand-primary">{answeredCount}</strong> من
             إجمالي <strong>{questions.length}</strong> سؤال.
           </p>
 
           {answeredCount < questions.length && (
-            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 p-3.5 text-xs font-bold text-amber-800 dark:text-amber-200 flex items-start gap-2">
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 p-3.5 text-xs font-bold text-amber-800 dark:text-amber-200 flex items-start gap-2 tabular-nums">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>
                 يوجد لديك ({questions.length - answeredCount}) سؤال بدون إجابة! هل أنت متأكد من
@@ -818,7 +835,7 @@ export const ExamRunnerPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setConfirmOpen(false)}
-              className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-bold"
+              className="px-4 h-10 rounded-full border border-zinc-200 dark:border-white/10 text-xs sm:text-sm font-bold"
             >
               مراجعة الأسئلة
             </button>
@@ -826,7 +843,7 @@ export const ExamRunnerPage: React.FC = () => {
               type="button"
               disabled={submitting}
               onClick={() => void executeSubmit(false)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-extrabold disabled:opacity-60"
+              className="inline-flex items-center gap-2 px-5 h-10 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-extrabold disabled:opacity-60"
             >
               {submitting ? (
                 <>
@@ -852,4 +869,3 @@ export const ExamRunnerPage: React.FC = () => {
     </LazyThemeShell>
   );
 };
-

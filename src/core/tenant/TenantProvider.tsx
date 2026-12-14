@@ -7,7 +7,7 @@ import { DEFAULT_ACADEMIC_TRACKS, hexToRgbChannels } from '@/core/utils/egyptian
 import { LoadingScreen } from '@/core/components/LoadingScreen';
 import { useColorMode } from '@/core/hooks/useColorMode';
 
-const SESSION_TENANT_SLUG_KEY = 'manassa_preview_tenant_slug';
+const ACTIVE_TENANT_STORAGE_KEY = 'active_tenant_slug';
 
 interface TenantContextValue {
   tenant: Tenant;
@@ -75,17 +75,22 @@ interface ResolvedTarget {
 }
 
 function resolveRequestedTenantTarget(searchString: string): ResolvedTarget {
-  // Priority 1A: Explicit URL query parameter ?tenant=<slug>
+  // Priority 1: Explicit URL query parameter ?tenant=<slug> (immediately persisted in sessionStorage)
   const searchParams = new URLSearchParams(searchString);
   const urlSlug = searchParams.get('tenant')?.trim().toLowerCase() || null;
 
   if (urlSlug) {
+    try {
+      sessionStorage.setItem(ACTIVE_TENANT_STORAGE_KEY, urlSlug);
+    } catch {
+      // Ignore storage access restrictions
+    }
     return { slug: urlSlug, domain: null, fromQueryParam: true };
   }
 
-  // Priority 1B: Persisted ?tenant=<slug> in sessionStorage across dev/preview route navigations
+  // Priority 1B: Persisted active_tenant_slug across refreshes / route navigations on localhost & preview
   try {
-    const persistedSlug = sessionStorage.getItem(SESSION_TENANT_SLUG_KEY)?.trim().toLowerCase();
+    const persistedSlug = sessionStorage.getItem(ACTIVE_TENANT_STORAGE_KEY)?.trim().toLowerCase();
     if (persistedSlug) {
       return { slug: persistedSlug, domain: null, fromQueryParam: false };
     }
@@ -93,15 +98,28 @@ function resolveRequestedTenantTarget(searchString: string): ResolvedTarget {
     // Ignore storage access restrictions
   }
 
-  // Priority 2: Environment variable VITE_TENANT_SLUG
+  // Priority 2: Localhost Subdomain Support (e.g., shazly.localhost or demo.localhost)
+  const hostname = window.location.hostname.trim().toLowerCase();
+  if (hostname.endsWith('.localhost')) {
+    const subdomainSlug = hostname.slice(0, -'.localhost'.length).trim();
+    if (subdomainSlug && /^[a-z0-9-]+$/.test(subdomainSlug)) {
+      return { slug: subdomainSlug, domain: null, fromQueryParam: false };
+    }
+  }
+
+  // Priority 3: Environment variable VITE_TENANT_SLUG
   const envSlug = (import.meta.env.VITE_TENANT_SLUG || '').trim().toLowerCase();
   if (envSlug) {
     return { slug: envSlug, domain: null, fromQueryParam: false };
   }
 
-  // Priority 3: window.location.hostname matched against tenants.custom_domain
-  const hostname = window.location.hostname.trim().toLowerCase();
-  if (hostname && hostname !== 'localhost' && hostname !== '127.0.0.1') {
+  // Priority 4: window.location.hostname matched against tenants.custom_domain
+  if (
+    hostname &&
+    hostname !== 'localhost' &&
+    hostname !== '127.0.0.1' &&
+    !hostname.endsWith('.localhost')
+  ) {
     return { slug: null, domain: hostname, fromQueryParam: false };
   }
 
@@ -141,10 +159,10 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       });
 
       if (error || !data || !Array.isArray(data) || data.length === 0) {
-        // Never poison sessionStorage with an invalid/inactive ?tenant= slug
+        // Never keep an invalid/inactive ?tenant= slug stuck in sessionStorage
         if (target.fromQueryParam) {
           try {
-            sessionStorage.removeItem(SESSION_TENANT_SLUG_KEY);
+            sessionStorage.removeItem(ACTIVE_TENANT_STORAGE_KEY);
           } catch {
             // Ignore
           }
@@ -157,10 +175,10 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       const resolved = normalizeTenantRecord(data[0] as Record<string, unknown>);
 
-      // Persist ONLY verified active ?tenant=<slug> into sessionStorage for seamless SPA route navigation
+      // Keep active_tenant_slug synced with verified active slug when resolved via ?tenant=
       if (target.fromQueryParam) {
         try {
-          sessionStorage.setItem(SESSION_TENANT_SLUG_KEY, resolved.slug);
+          sessionStorage.setItem(ACTIVE_TENANT_STORAGE_KEY, resolved.slug);
         } catch {
           // Ignore storage access restrictions
         }
