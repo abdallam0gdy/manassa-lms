@@ -440,101 +440,182 @@ export const TeacherAccessCodesPage: React.FC = () => {
               </button>
             </div>
           ) : (
-            <div className="surface-card rounded-2xl overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-right text-sm">
-                  <thead className="bg-zinc-50/80 dark:bg-zinc-900/70 text-xs font-extrabold text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/80 dark:border-white/[0.08]">
-                    <tr>
-                      <th className="px-5 py-4">كود التفعيل</th>
-                      <th className="px-5 py-4">الكورس</th>
-                      <th className="px-5 py-4">الدفعة</th>
-                      <th className="px-5 py-4">الحالة</th>
-                      <th className="px-5 py-4">استُخدم بواسطة</th>
-                      <th className="px-5 py-4">إجراءات</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
-                    {filteredCodes.map((item) => (
-                      <tr
-                        key={item.id}
-                        className="hover:bg-zinc-50/70 dark:hover:bg-white/[0.02] transition-colors"
+            <>
+              {/* Mobile Card List */}
+              <div className="md:hidden space-y-3">
+                {filteredCodes.map((item) => (
+                  <div key={item.id} className="surface-card rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        dir="ltr"
+                        className="inline-block font-mono text-xs font-extrabold px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-white/[0.07] text-zinc-900 dark:text-zinc-100 tracking-wider"
                       >
-                        <td className="px-5 py-3.5">
-                          <span
-                            dir="ltr"
-                            className="inline-block font-mono text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-white/[0.07] text-zinc-900 dark:text-zinc-100 tracking-wider"
-                          >
-                            {item.code}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3.5 font-bold max-w-xs truncate text-zinc-900 dark:text-zinc-50">
-                          {item.courses?.title || '—'}
-                        </td>
-                        <td className="px-5 py-3.5 text-xs text-zinc-500 dark:text-zinc-400">
-                          {item.batch_label || '—'}
-                        </td>
-                        <td className="px-5 py-3.5">
-                          {item.is_used ? (
-                            <span className="px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-300 text-xs font-bold">
-                              مستخدم
-                            </span>
-                          ) : (
-                            <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-xs font-extrabold">
-                              متاح
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-5 py-3.5 text-xs">
-                          {item.is_used && item.profiles ? (
-                            <div>
-                              <p className="font-bold text-zinc-900 dark:text-zinc-50">
-                                {item.profiles.full_name}
-                              </p>
-                              <p className="text-zinc-500 dark:text-zinc-400 tabular-nums">
-                                {item.profiles.phone} • {formatArabicDate(item.used_at, true)}
-                              </p>
-                            </div>
-                          ) : (
-                            <span className="text-zinc-400">—</span>
-                          )}
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => void handleCopyCode(item)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-zinc-200 dark:border-white/10 text-xs font-bold hover:border-brand-primary/50 transition-colors"
+                        {item.code}
+                      </span>
+                      {item.is_used ? (
+                        <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-300 text-[11px] font-bold">
+                          مستخدم
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-[11px] font-extrabold">
+                          متاح
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-extrabold text-zinc-900 dark:text-zinc-50 truncate">
+                        {item.courses?.title || '—'}
+                      </p>
+                      {item.batch_label && (
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                          الدفعة: {item.batch_label}
+                        </p>
+                      )}
+                    </div>
+
+                    {item.is_used && item.profiles && (
+                      <div className="rounded-xl bg-zinc-50 dark:bg-white/[0.03] px-3 py-2 text-[11px]">
+                        <p className="font-bold text-zinc-900 dark:text-zinc-100">
+                          استخدمه: {item.profiles.full_name}
+                        </p>
+                        <p className="text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
+                          {item.profiles.phone} • {formatArabicDate(item.used_at, true)}
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-100 dark:border-white/[0.06]">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyCode(item)}
+                        className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-full border border-zinc-200 dark:border-white/10 text-xs font-bold hover:border-brand-primary/50 transition-colors"
+                      >
+                        {copiedId === item.id ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                            <span>تم النسخ</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>نسخ الكود</span>
+                          </>
+                        )}
+                      </button>
+
+                      {!item.is_used && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteUnusedCode(item)}
+                          className="h-9 w-9 inline-flex items-center justify-center rounded-full border border-rose-500/20 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors shrink-0"
+                          title="حذف الكود"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block surface-card rounded-2xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-right text-sm">
+                    <thead className="bg-zinc-50/80 dark:bg-zinc-900/70 text-xs font-extrabold text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/80 dark:border-white/[0.08]">
+                      <tr>
+                        <th className="px-5 py-4">كود التفعيل</th>
+                        <th className="px-5 py-4">الكورس</th>
+                        <th className="px-5 py-4">الدفعة</th>
+                        <th className="px-5 py-4">الحالة</th>
+                        <th className="px-5 py-4">استُخدم بواسطة</th>
+                        <th className="px-5 py-4">إجراءات</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
+                      {filteredCodes.map((item) => (
+                        <tr
+                          key={item.id}
+                          className="hover:bg-zinc-50/70 dark:hover:bg-white/[0.02] transition-colors"
+                        >
+                          <td className="px-5 py-3.5">
+                            <span
+                              dir="ltr"
+                              className="inline-block font-mono text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-white/[0.07] text-zinc-900 dark:text-zinc-100 tracking-wider"
                             >
-                              {copiedId === item.id ? (
-                                <>
-                                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                                  <span>تم النسخ</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="w-3.5 h-3.5" />
-                                  <span>نسخ</span>
-                                </>
-                              )}
-                            </button>
-                            {!item.is_used && (
+                              {item.code}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3.5 font-bold max-w-xs truncate text-zinc-900 dark:text-zinc-50">
+                            {item.courses?.title || '—'}
+                          </td>
+                          <td className="px-5 py-3.5 text-xs text-zinc-500 dark:text-zinc-400">
+                            {item.batch_label || '—'}
+                          </td>
+                          <td className="px-5 py-3.5">
+                            {item.is_used ? (
+                              <span className="px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-300 text-xs font-bold">
+                                مستخدم
+                              </span>
+                            ) : (
+                              <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-xs font-extrabold">
+                                متاح
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5 text-xs">
+                            {item.is_used && item.profiles ? (
+                              <div>
+                                <p className="font-bold text-zinc-900 dark:text-zinc-50">
+                                  {item.profiles.full_name}
+                                </p>
+                                <p className="text-zinc-500 dark:text-zinc-400 tabular-nums">
+                                  {item.profiles.phone} • {formatArabicDate(item.used_at, true)}
+                                </p>
+                              </div>
+                            ) : (
+                              <span className="text-zinc-400">—</span>
+                            )}
+                          </td>
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => void handleDeleteUnusedCode(item)}
-                                className="p-1.5 rounded-full text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors"
-                                title="حذف الكود"
+                                onClick={() => void handleCopyCode(item)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-zinc-200 dark:border-white/10 text-xs font-bold hover:border-brand-primary/50 transition-colors"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                {copiedId === item.id ? (
+                                  <>
+                                    <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                    <span>تم النسخ</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="w-3.5 h-3.5" />
+                                    <span>نسخ</span>
+                                  </>
+                                )}
                               </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                              {!item.is_used && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteUnusedCode(item)}
+                                  className="p-1.5 rounded-full text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                                  title="حذف الكود"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
+            </>
           ))}
       </div>
 

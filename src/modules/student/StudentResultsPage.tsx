@@ -171,105 +171,191 @@ export const StudentResultsPage: React.FC = () => {
           </Link>
         </div>
       ) : (
-        <div className="surface-card rounded-2xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-right text-sm">
-              <thead className="bg-zinc-50/80 dark:bg-zinc-900/70 text-xs font-extrabold text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/80 dark:border-white/[0.08]">
-                <tr>
-                  <th className="px-5 py-4">الاختبار / الواجب</th>
-                  <th className="px-5 py-4">النوع</th>
-                  <th className="px-5 py-4">الحالة</th>
-                  <th className="px-5 py-4">الدرجة</th>
-                  <th className="px-5 py-4">النسبة</th>
-                  <th className="px-5 py-4">التاريخ</th>
-                  <th className="px-5 py-4">الإجراء</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
-                {rows.map((sub) => {
-                  const exam = sub.assessments;
-                  return (
-                    <tr
-                      key={sub.id}
-                      className="hover:bg-zinc-50/70 dark:hover:bg-white/[0.02] transition-colors"
-                    >
-                      <td className="px-5 py-4">
-                        <p className="font-extrabold text-zinc-900 dark:text-zinc-50">
-                          {exam?.title || 'اختبار'}
+        <>
+          {/* Mobile Card List */}
+          <div className="md:hidden space-y-3">
+            {rows.map((sub) => {
+              const exam = sub.assessments;
+              return (
+                <div key={sub.id} className="surface-card rounded-2xl p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-extrabold text-sm text-zinc-900 dark:text-zinc-50 leading-snug">
+                        {exam?.title || 'اختبار'}
+                      </p>
+                      {exam?.courses?.title && (
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">
+                          {exam.courses.title}
                         </p>
-                        {exam?.courses?.title && (
-                          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            {exam.courses.title}
-                          </p>
-                        )}
-                      </td>
+                      )}
+                    </div>
+                    <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-zinc-700 dark:text-zinc-300 text-[11px] font-bold">
+                      {exam?.type === 'homework' ? 'واجب' : 'امتحان'}
+                    </span>
+                  </div>
 
-                      <td className="px-5 py-4">
-                        <span className="px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-zinc-700 dark:text-zinc-300 text-xs font-bold">
-                          {exam?.type === 'homework' ? 'واجب' : 'امتحان'}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-100 dark:border-white/[0.06]">
+                    <div>
+                      {sub.status === 'graded' ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-[11px] font-bold">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>تم التصحيح</span>
                         </span>
-                      </td>
+                      ) : sub.status === 'pending_review' ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/20 text-[11px] font-bold">
+                          <Clock className="w-3.5 h-3.5" />
+                          <span>بانتظار التصحيح</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-brand-primary/10 text-brand-primary ring-1 ring-inset ring-brand-primary/20 text-[11px] font-bold">
+                          <PlayCircle className="w-3.5 h-3.5" />
+                          <span>قيد الحل</span>
+                        </span>
+                      )}
+                    </div>
 
-                      <td className="px-5 py-4">
-                        {sub.status === 'graded' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-xs font-bold">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>تم التصحيح</span>
-                          </span>
-                        ) : sub.status === 'pending_review' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/20 text-xs font-bold">
-                            <Clock className="w-3.5 h-3.5" />
-                            <span>بانتظار التصحيح</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-brand-primary/10 text-brand-primary ring-1 ring-inset ring-brand-primary/20 text-xs font-bold">
-                            <PlayCircle className="w-3.5 h-3.5" />
-                            <span>قيد الحل</span>
-                          </span>
-                        )}
-                      </td>
+                    {sub.status !== 'in_progress' && (
+                      <div className="flex items-center gap-2 tabular-nums">
+                        <span className="text-xs font-extrabold text-zinc-900 dark:text-zinc-50">
+                          {sub.total_score} / {sub.max_possible_score}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-brand-primary/10 text-brand-primary text-xs font-extrabold">
+                          {sub.percentage}%
+                        </span>
+                      </div>
+                    )}
+                  </div>
 
-                      <td className="px-5 py-4 font-extrabold tabular-nums text-zinc-900 dark:text-zinc-50">
-                        {sub.status === 'in_progress'
-                          ? '—'
-                          : `${sub.total_score} / ${sub.max_possible_score}`}
-                      </td>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      {formatArabicDate(sub.submitted_at || sub.started_at, true)}
+                    </span>
 
-                      <td className="px-5 py-4 font-extrabold tabular-nums text-brand-primary">
-                        {sub.status === 'in_progress' ? '—' : `${sub.percentage}%`}
-                      </td>
-
-                      <td className="px-5 py-4 text-xs text-zinc-500 dark:text-zinc-400">
-                        {formatArabicDate(sub.submitted_at || sub.started_at, true)}
-                      </td>
-
-                      <td className="px-5 py-4">
-                        {sub.status === 'in_progress' && exam ? (
-                          <Link
-                            to={`/student/assessments/${exam.id}`}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-primary text-white text-xs font-bold"
-                          >
-                            <PlayCircle className="w-3.5 h-3.5" />
-                            <span>استكمال</span>
-                          </Link>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setReviewSubmissionId(sub.id)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-zinc-200 dark:border-white/10 hover:border-brand-primary/50 text-xs font-bold transition-colors"
-                          >
-                            <Eye className="w-3.5 h-3.5 text-brand-primary" />
-                            <span>مراجعة الإجابات</span>
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                    {sub.status === 'in_progress' && exam ? (
+                      <Link
+                        to={`/student/assessments/${exam.id}`}
+                        className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-brand-primary text-white text-xs font-bold shadow-sm"
+                      >
+                        <PlayCircle className="w-3.5 h-3.5" />
+                        <span>استكمال</span>
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setReviewSubmissionId(sub.id)}
+                        className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full border border-zinc-200 dark:border-white/10 hover:border-brand-primary/50 text-xs font-bold transition-colors"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-brand-primary" />
+                        <span>مراجعة الإجابات</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        </div>
+
+          {/* Desktop Table */}
+          <div className="hidden md:block surface-card rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-right text-sm">
+                <thead className="bg-zinc-50/80 dark:bg-zinc-900/70 text-xs font-extrabold text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/80 dark:border-white/[0.08]">
+                  <tr>
+                    <th className="px-5 py-4">الاختبار / الواجب</th>
+                    <th className="px-5 py-4">النوع</th>
+                    <th className="px-5 py-4">الحالة</th>
+                    <th className="px-5 py-4">الدرجة</th>
+                    <th className="px-5 py-4">النسبة</th>
+                    <th className="px-5 py-4">التاريخ</th>
+                    <th className="px-5 py-4">الإجراء</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
+                  {rows.map((sub) => {
+                    const exam = sub.assessments;
+                    return (
+                      <tr
+                        key={sub.id}
+                        className="hover:bg-zinc-50/70 dark:hover:bg-white/[0.02] transition-colors"
+                      >
+                        <td className="px-5 py-4">
+                          <p className="font-extrabold text-zinc-900 dark:text-zinc-50">
+                            {exam?.title || 'اختبار'}
+                          </p>
+                          {exam?.courses?.title && (
+                            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                              {exam.courses.title}
+                            </p>
+                          )}
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <span className="px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-zinc-700 dark:text-zinc-300 text-xs font-bold">
+                            {exam?.type === 'homework' ? 'واجب' : 'امتحان'}
+                          </span>
+                        </td>
+
+                        <td className="px-5 py-4">
+                          {sub.status === 'graded' ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-xs font-bold">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>تم التصحيح</span>
+                            </span>
+                          ) : sub.status === 'pending_review' ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/20 text-xs font-bold">
+                              <Clock className="w-3.5 h-3.5" />
+                              <span>بانتظار التصحيح</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-brand-primary/10 text-brand-primary ring-1 ring-inset ring-brand-primary/20 text-xs font-bold">
+                              <PlayCircle className="w-3.5 h-3.5" />
+                              <span>قيد الحل</span>
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="px-5 py-4 font-extrabold tabular-nums text-zinc-900 dark:text-zinc-50">
+                          {sub.status === 'in_progress'
+                            ? '—'
+                            : `${sub.total_score} / ${sub.max_possible_score}`}
+                        </td>
+
+                        <td className="px-5 py-4 font-extrabold tabular-nums text-brand-primary">
+                          {sub.status === 'in_progress' ? '—' : `${sub.percentage}%`}
+                        </td>
+
+                        <td className="px-5 py-4 text-xs text-zinc-500 dark:text-zinc-400">
+                          {formatArabicDate(sub.submitted_at || sub.started_at, true)}
+                        </td>
+
+                        <td className="px-5 py-4">
+                          {sub.status === 'in_progress' && exam ? (
+                            <Link
+                              to={`/student/assessments/${exam.id}`}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-primary text-white text-xs font-bold"
+                            >
+                              <PlayCircle className="w-3.5 h-3.5" />
+                              <span>استكمال</span>
+                            </Link>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setReviewSubmissionId(sub.id)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-zinc-200 dark:border-white/10 hover:border-brand-primary/50 text-xs font-bold transition-colors"
+                            >
+                              <Eye className="w-3.5 h-3.5 text-brand-primary" />
+                              <span>مراجعة الإجابات</span>
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
 
       <SubmissionReviewModal

@@ -2,17 +2,24 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  ArrowLeft,
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   Clock,
   ExternalLink,
   FileCheck2,
   FileText,
   KeyRound,
+  ListVideo,
   Lock,
+  Maximize2,
+  Minimize2,
+  Play,
   PlayCircle,
   RefreshCw,
+  Search,
   Sparkles,
 } from 'lucide-react';
 import { supabase } from '@/core/supabase';
@@ -45,6 +52,10 @@ export const CourseViewerPage: React.FC = () => {
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [redeemModalOpen, setRedeemModalOpen] = useState(false);
   const [checkingUnlock, setCheckingUnlock] = useState(false);
+  const [theaterMode, setTheaterMode] = useState(false);
+  const [mobileTab, setMobileTab] = useState<'curriculum' | 'details'>('curriculum');
+  const [curriculumSearch, setCurriculumSearch] = useState('');
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
   const recordedViewsRef = useRef<Set<string>>(new Set());
   const prevUnlockStateRef = useRef<{ lessonId: string; unlocked: boolean } | null>(null);
 
@@ -138,10 +149,34 @@ export const CourseViewerPage: React.FC = () => {
     setSelectedLessonId(firstUnlocked ? firstUnlocked.id : lessons[0].id);
   }, [lessons, selectedLessonId]);
 
-  const activeLesson = useMemo(
-    () => lessons.find((l) => l.id === selectedLessonId) || null,
+  const activeLessonIndex = useMemo(
+    () => lessons.findIndex((l) => l.id === selectedLessonId),
     [lessons, selectedLessonId]
   );
+
+  const activeLesson = activeLessonIndex >= 0 ? lessons[activeLessonIndex] : null;
+  const prevLesson = activeLessonIndex > 0 ? lessons[activeLessonIndex - 1] : null;
+  const nextLesson =
+    activeLessonIndex >= 0 && activeLessonIndex < lessons.length - 1
+      ? lessons[activeLessonIndex + 1]
+      : null;
+
+  const unlockedLessonsCount = useMemo(
+    () => lessons.filter((l) => l.is_unlocked).length,
+    [lessons]
+  );
+
+  const courseProgressPct = useMemo(() => {
+    if (lessons.length === 0) return 0;
+    return Math.round((unlockedLessonsCount / lessons.length) * 100);
+  }, [lessons.length, unlockedLessonsCount]);
+
+  // Global 1-based index map so lesson numbers never reset across sections
+  const globalLessonNumberMap = useMemo(() => {
+    const map = new Map<string, number>();
+    lessons.forEach((l, idx) => map.set(l.id, idx + 1));
+    return map;
+  }, [lessons]);
 
   // Track best graded percentage + latest submission per assessment
   const submissionStatsByAssessment = useMemo(() => {
@@ -221,11 +256,19 @@ export const CourseViewerPage: React.FC = () => {
     };
   }, [activeLesson, toast]);
 
-  // Group lessons by section_title for clean syllabus navigation
+  // Group lessons by section_title for clean syllabus navigation (filtered by search when used)
   const groupedSections = useMemo(() => {
+    const query = curriculumSearch.trim().toLowerCase();
     const groups: { title: string; items: CurriculumLesson[] }[] = [];
     lessons.forEach((lesson) => {
       const sectionName = lesson.section_title?.trim() || 'محاضرات الكورس';
+      if (
+        query &&
+        !lesson.title.toLowerCase().includes(query) &&
+        !sectionName.toLowerCase().includes(query)
+      ) {
+        return;
+      }
       const existing = groups.find((g) => g.title === sectionName);
       if (existing) {
         existing.items.push(lesson);
@@ -234,7 +277,7 @@ export const CourseViewerPage: React.FC = () => {
       }
     });
     return groups;
-  }, [lessons]);
+  }, [lessons, curriculumSearch]);
 
   const assessmentsByLesson = useMemo(() => {
     const map = new Map<string, Assessment[]>();
@@ -269,13 +312,24 @@ export const CourseViewerPage: React.FC = () => {
     }
   };
 
+  const handleSelectLesson = (lessonId: string, scrollTopOnMobile = false) => {
+    setSelectedLessonId(lessonId);
+    if (scrollTopOnMobile && window.innerWidth < 1024) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const toggleSection = (title: string) => {
+    setCollapsedSections((prev) => ({ ...prev, [title]: !prev[title] }));
+  };
+
   if (courseLoading || curriculumLoading) {
     return <CourseViewerSkeleton />;
   }
 
   if (!course) {
     return (
-      <div className="surface-card rounded-3xl p-12 text-center space-y-4">
+      <div className="surface-card rounded-3xl p-10 sm:p-12 text-center space-y-4">
         <div className="w-14 h-14 rounded-2xl bg-zinc-100 dark:bg-white/[0.06] text-zinc-400 flex items-center justify-center mx-auto">
           <BookOpen className="w-7 h-7" />
         </div>
@@ -306,421 +360,763 @@ export const CourseViewerPage: React.FC = () => {
     ? assessments.find((a) => a.id === activeLesson.prerequisite_assessment_id)
     : undefined;
 
-  return (
-    <div className="space-y-6">
-      {/* Breadcrumb & Course Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <Link
-            to="/student"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-500 dark:text-zinc-400 hover:text-brand-primary transition-colors mb-1.5"
-          >
-            <ArrowRight className="w-3.5 h-3.5" />
-            <span>العودة إلى كورساتي</span>
-          </Link>
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50">
-            {course.title}
-          </h1>
+  const hasActiveDetails = Boolean(
+    activeLesson &&
+      (isSafeExternalUrl(activeLesson.pdf_url) ||
+        activeLesson.description?.trim() ||
+        activeLessonAssessments.length > 0)
+  );
+
+  /* Shared Curriculum Panel (Rendered in Mobile Tab + Desktop Sidebar / Theater Grid) */
+  const renderCurriculumPanel = (compactForMobile = false) => (
+    <div
+      className={`surface-card rounded-2xl overflow-hidden flex flex-col ${
+        compactForMobile ? '' : 'lg:sticky lg:top-20'
+      }`}
+    >
+      {/* Header + Progress Bar */}
+      <div className="px-4 sm:px-5 py-4 border-b border-zinc-100 dark:border-white/[0.06] space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-brand-primary/10 text-brand-primary flex items-center justify-center shrink-0">
+              <ListVideo className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50 truncate">
+                منهج ومحتوى الكورس
+              </h3>
+              <p className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 tabular-nums">
+                {unlockedLessonsCount} مفتوحة من {lessons.length} محاضرة
+                {assessments.length > 0 ? ` • ${assessments.length} اختبار` : ''}
+              </p>
+            </div>
+          </div>
+
+          <span className="shrink-0 px-2.5 py-1 rounded-full bg-brand-primary/10 text-brand-primary text-[11px] font-extrabold tabular-nums">
+            {courseProgressPct}%
+          </span>
         </div>
 
-        {!isEnrolled && !isStaff && (
-          <button
-            type="button"
-            onClick={() => setRedeemModalOpen(true)}
-            className="inline-flex items-center gap-2 px-5 h-10 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-brand-primary/20 hover:opacity-95 transition-opacity"
-          >
-            <KeyRound className="w-4 h-4" />
-            <span>تفعيل الكورس بكود الاشتراك</span>
-          </button>
+        {/* Slim Visual Progress Track */}
+        <div className="h-1.5 w-full rounded-full bg-zinc-100 dark:bg-white/[0.06] overflow-hidden">
+          <div
+            className="h-full rounded-full bg-brand-primary transition-all duration-500"
+            style={{ width: `${courseProgressPct}%` }}
+          />
+        </div>
+
+        {/* Quick Search when course has 5+ lessons */}
+        {lessons.length >= 5 && (
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-zinc-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={curriculumSearch}
+              onChange={(e) => setCurriculumSearch(e.target.value)}
+              placeholder="ابحث داخل محاضرات الكورس..."
+              className="w-full h-9 rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50/80 dark:bg-zinc-900/70 pr-8 pl-3 text-xs font-semibold text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+            />
+          </div>
         )}
       </div>
 
-      {/* Responsive Course Viewer Split Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Main Theater Player & Lesson Details Column */}
-        <div className="lg:col-span-8 space-y-5">
-          {!activeLesson ? (
-            <div className="surface-card rounded-3xl p-12 text-center space-y-3">
-              <PlayCircle className="w-10 h-10 text-zinc-400 mx-auto" />
-              <p className="font-bold text-zinc-600 dark:text-zinc-300">
-                لم يتم إضافة محاضرات لهذا الكورس بعد.
-              </p>
-            </div>
-          ) : activeLesson.is_unlocked && activeLesson.video_id ? (
-            <>
-              {/* Theater-Style Protected Video Container */}
-              <div className="rounded-3xl bg-[#09090b] p-1.5 sm:p-2 ring-1 ring-zinc-900/10 dark:ring-white/10 shadow-2xl">
-                <SmartVideoPlayer
-                  videoProvider={activeLesson.video_provider}
-                  videoId={activeLesson.video_id}
-                  watermarkText={watermarkLabel}
-                  onFirstPlay={recordPassiveLessonView}
-                />
-              </div>
+      {/* Collapsible Sections & Lessons List */}
+      <div
+        className={`divide-y divide-zinc-100 dark:divide-white/[0.06] overflow-y-auto ${
+          compactForMobile ? 'max-h-none' : 'max-h-[68vh]'
+        }`}
+      >
+        {groupedSections.length === 0 ? (
+          <div className="p-6 text-center text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+            لا توجد محاضرات مطابقة للبحث الحالي.
+          </div>
+        ) : (
+          groupedSections.map((group) => {
+            const isCollapsed = Boolean(collapsedSections[group.title]);
+            const unlockedInSection = group.items.filter((i) => i.is_unlocked).length;
 
-              {/* Lesson Info & External PDF Bar */}
-              <div className="surface-card rounded-2xl p-5 sm:p-6 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                  <div>
-                    {activeLesson.section_title && (
-                      <span className="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-brand-primary/[0.08] text-brand-primary ring-1 ring-inset ring-brand-primary/20 mb-2">
-                        {activeLesson.section_title}
-                      </span>
-                    )}
-                    <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50">
-                      {activeLesson.title}
-                    </h2>
+            return (
+              <div key={group.title} className="bg-transparent">
+                <button
+                  type="button"
+                  onClick={() => toggleSection(group.title)}
+                  className="w-full px-4 py-3 flex items-center justify-between gap-2 bg-zinc-50/70 dark:bg-white/[0.02] hover:bg-zinc-100/70 dark:hover:bg-white/[0.04] transition-colors text-right"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-zinc-800 dark:text-zinc-200 truncate">
+                      {group.title}
+                    </p>
+                    <p className="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
+                      {unlockedInSection} / {group.items.length} محاضرة متاحة
+                    </p>
                   </div>
+                  <ChevronDown
+                    className={`w-4 h-4 text-zinc-400 shrink-0 transition-transform duration-200 ${
+                      isCollapsed ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
 
-                  {isSafeExternalUrl(activeLesson.pdf_url) && (
-                    <a
-                      href={activeLesson.pdf_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title="فتح أو تحميل المذكرة في نافذة جديدة"
-                      className="inline-flex items-center justify-center gap-2 px-4 h-10 rounded-full bg-brand-primary/[0.08] hover:bg-brand-primary text-brand-primary hover:text-white ring-1 ring-inset ring-brand-primary/25 font-extrabold text-xs sm:text-sm transition-colors shrink-0"
-                    >
-                      <FileText className="w-4 h-4" />
-                      <span>تحميل / فتح المذكرة</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-                </div>
+                {!isCollapsed && (
+                  <div className="p-2.5 space-y-1.5">
+                    {group.items.map((lesson) => {
+                      const isSelected = lesson.id === activeLesson?.id;
+                      const linkedExams = assessmentsByLesson.get(lesson.id) || [];
+                      const globalNum = globalLessonNumberMap.get(lesson.id) || 1;
 
-                {activeLesson.description && (
-                  <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed whitespace-pre-wrap pt-3 border-t border-zinc-100 dark:border-white/[0.06]">
-                    {activeLesson.description}
-                  </p>
-                )}
-
-                {/* Linked Assessments for Active Lesson */}
-                {activeLessonAssessments.length > 0 && (
-                  <div className="pt-4 border-t border-zinc-100 dark:border-white/[0.06] space-y-3">
-                    <h3 className="text-xs font-extrabold text-zinc-500 dark:text-zinc-400">
-                      التكليفات والاختبارات المرتبطة بهذه المحاضرة:
-                    </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {activeLessonAssessments.map((exam) => {
-                        const stats = submissionStatsByAssessment.get(exam.id);
-                        return (
-                          <div
-                            key={exam.id}
-                            className="rounded-xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-zinc-900/60 p-3.5 flex items-center justify-between gap-3"
+                      return (
+                        <div key={lesson.id} className="space-y-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleSelectLesson(lesson.id, compactForMobile)}
+                            className={`relative w-full text-right rounded-xl p-3 transition-all flex items-start gap-3 ${
+                              isSelected
+                                ? 'bg-brand-primary/[0.11] ring-1 ring-inset ring-brand-primary/35 shadow-sm'
+                                : 'hover:bg-zinc-50 dark:hover:bg-white/[0.03] border border-transparent'
+                            }`}
                           >
-                            <div className="min-w-0">
-                              <span className="text-[11px] font-bold text-brand-primary tabular-nums">
-                                {exam.type === 'exam' ? 'امتحان' : 'واجب'}
-                                {exam.duration_minutes ? ` • ${exam.duration_minutes} د` : ''}
-                              </span>
-                              <p className="text-xs sm:text-sm font-extrabold text-zinc-900 dark:text-zinc-50 truncate">
-                                {exam.title}
+                            {/* Active Right Indicator Bar */}
+                            {isSelected && (
+                              <span
+                                aria-hidden="true"
+                                className="absolute right-0 top-2.5 bottom-2.5 w-1 rounded-l-full bg-brand-primary"
+                              />
+                            )}
+
+                            {/* Number / State Badge */}
+                            <div
+                              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 text-xs font-extrabold tabular-nums transition-colors ${
+                                isSelected
+                                  ? 'bg-brand-primary text-white shadow-sm'
+                                  : lesson.is_unlocked
+                                  ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20'
+                                  : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-inset ring-amber-500/20'
+                              }`}
+                            >
+                              {!lesson.is_unlocked ? (
+                                <Lock className="w-3.5 h-3.5" />
+                              ) : isSelected ? (
+                                <Play className="w-3.5 h-3.5 fill-current" />
+                              ) : (
+                                String(globalNum).padStart(2, '0')
+                              )}
+                            </div>
+
+                            <div className="flex-1 min-w-0">
+                              <p
+                                className={`text-xs sm:text-[13px] leading-snug ${
+                                  isSelected
+                                    ? 'text-brand-primary font-extrabold'
+                                    : 'text-zinc-900 dark:text-zinc-100 font-bold'
+                                }`}
+                              >
+                                {lesson.title}
                               </p>
-                              {stats && stats.latest.status !== 'in_progress' && (
-                                <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">
-                                  {stats.bestGradedPercentage !== null
-                                    ? `أعلى درجة: ${stats.bestGradedPercentage}%`
-                                    : `آخر محاولة: ${stats.latest.percentage}%`}{' '}
-                                  (
-                                  {stats.hasPendingReview
-                                    ? 'بانتظار تصحيح المقالي'
-                                    : 'تم التصحيح'}
-                                  )
+
+                              {/* Micro Meta Row */}
+                              <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                {isSelected && lesson.is_unlocked && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brand-primary/15 text-brand-primary text-[10px] font-extrabold">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-brand-primary animate-pulse" />
+                                    <span>تُعرض الآن</span>
+                                  </span>
+                                )}
+                                {lesson.is_free_preview && (
+                                  <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-1 ring-inset ring-emerald-500/20 text-[10px] font-extrabold">
+                                    <Sparkles className="w-2.5 h-2.5" />
+                                    <span>مجانية</span>
+                                  </span>
+                                )}
+                                {isSafeExternalUrl(lesson.pdf_url) && lesson.is_unlocked && (
+                                  <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-300 text-[10px] font-bold">
+                                    <FileText className="w-2.5 h-2.5" />
+                                    <span>PDF</span>
+                                  </span>
+                                )}
+                                {!lesson.is_unlocked && (
+                                  <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/20 text-[10px] font-extrabold">
+                                    <span>مغلقة</span>
+                                  </span>
+                                )}
+                              </div>
+
+                              {!lesson.is_unlocked && lesson.prerequisite_assessment_title && (
+                                <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold mt-1 tabular-nums leading-snug">
+                                  تتطلب: {lesson.prerequisite_assessment_title}
+                                  {lesson.min_pass_percentage > 0
+                                    ? ` (${lesson.min_pass_percentage}% فأكثر)`
+                                    : ' (تسليم فقط)'}
                                 </p>
                               )}
                             </div>
-                            <Link
-                              to={`/student/assessments/${exam.id}`}
-                              className="px-3.5 py-2 rounded-xl bg-brand-primary text-white text-xs font-extrabold shrink-0 hover:opacity-95 transition-opacity"
-                            >
-                              {stats?.hasInProgress
-                                ? 'استكمال'
-                                : stats
-                                ? 'إعادة / عرض'
-                                : 'ابدأ الآن'}
-                            </Link>
-                          </div>
-                        );
-                      })}
-                    </div>
+                          </button>
+
+                          {/* Nested Lesson Exams/Homework */}
+                          {linkedExams.map((exam) => {
+                            const stats = submissionStatsByAssessment.get(exam.id);
+                            return (
+                              <Link
+                                key={exam.id}
+                                to={`/student/assessments/${exam.id}`}
+                                className="mr-5 flex items-center justify-between gap-2 rounded-xl px-3 py-2 bg-zinc-50/90 dark:bg-zinc-900/60 hover:bg-brand-primary/[0.08] border border-zinc-200/70 dark:border-white/[0.07] text-xs transition-colors group"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <FileCheck2 className="w-3.5 h-3.5 text-brand-primary shrink-0" />
+                                  <span className="font-bold truncate text-zinc-800 dark:text-zinc-200 group-hover:text-brand-primary transition-colors">
+                                    {exam.title}
+                                  </span>
+                                </div>
+                                {stats && stats.bestGradedPercentage !== null ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-[10px] font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400 shrink-0">
+                                    <CheckCircle2 className="w-3 h-3" />
+                                    <span>{stats.bestGradedPercentage}%</span>
+                                  </span>
+                                ) : stats?.hasPendingReview ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-[10px] font-extrabold text-amber-700 dark:text-amber-300 shrink-0">
+                                    <Clock className="w-3 h-3" />
+                                    <span>بانتظار التصحيح</span>
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-full bg-brand-primary/10 text-[10px] font-extrabold text-brand-primary shrink-0">
+                                    {exam.type === 'exam' ? 'امتحان' : 'واجب'}
+                                  </span>
+                                )}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
-            </>
-          ) : (
-            /* Locked Lesson State (Enforced both in UI & PostgreSQL RLS!) */
-            <div className="surface-card rounded-3xl p-7 sm:p-12 text-center space-y-5">
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/20 text-xs font-extrabold">
-                <Lock className="w-3.5 h-3.5" />
-                <span>محاضرة مغلقة</span>
-              </div>
+            );
+          })
+        )}
 
-              <div className="w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-inset ring-amber-500/20 flex items-center justify-center mx-auto">
-                <Lock className="w-8 h-8" />
-              </div>
-
-              <div className="space-y-2 max-w-lg mx-auto">
-                <h2 className="text-xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50">
-                  {activeLesson.title}
-                </h2>
-                <p className="text-sm font-semibold text-amber-700 dark:text-amber-300 leading-relaxed">
-                  {activeLesson.lock_reason || 'هذه المحاضرة مغلقة حالياً'}
-                </p>
-              </div>
-
-              {!isEnrolled && !isStaff ? (
-                <button
-                  type="button"
-                  onClick={() => setRedeemModalOpen(true)}
-                  className="inline-flex items-center gap-2 px-6 h-11 rounded-full bg-brand-primary text-white font-extrabold text-sm shadow-lg shadow-brand-primary/20 hover:opacity-95 transition-opacity"
+        {/* Course-Level General Exams / Homework */}
+        {generalCourseAssessments.length > 0 && (
+          <div className="p-3 space-y-2 bg-zinc-50/40 dark:bg-white/[0.01]">
+            <p className="px-2 text-[11px] font-extrabold text-zinc-500 dark:text-zinc-400">
+              امتحانات شاملة على الكورس
+            </p>
+            {generalCourseAssessments.map((exam) => {
+              const stats = submissionStatsByAssessment.get(exam.id);
+              return (
+                <Link
+                  key={exam.id}
+                  to={`/student/assessments/${exam.id}`}
+                  className="flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 bg-white dark:bg-zinc-900/70 hover:bg-brand-primary/[0.08] border border-zinc-200/80 dark:border-white/[0.08] text-xs transition-colors"
                 >
-                  <KeyRound className="w-4 h-4" />
-                  <span>تفعيل الاشتراك في الكورس لفتح المحاضرة</span>
-                </button>
-              ) : activeLesson.prerequisite_assessment_id ? (
-                <div className="space-y-4 max-w-md mx-auto">
-                  {/* Structured Prerequisite Requirements Card */}
-                  <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-white/[0.08] p-4 text-right space-y-2.5 text-xs sm:text-sm">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-zinc-500 dark:text-zinc-400 font-bold">
-                        {activePrereqAssessment?.type === 'homework'
-                          ? 'الواجب المطلوب:'
-                          : 'الاختبار المطلوب:'}
-                      </span>
-                      <span className="font-extrabold text-zinc-900 dark:text-zinc-50">
-                        {activeLesson.prerequisite_assessment_title || 'الاختبار السابق'}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-zinc-500 dark:text-zinc-400 font-bold">
-                        شرط الفتح:
-                      </span>
-                      <span className="font-extrabold text-brand-primary tabular-nums">
-                        {activeLesson.min_pass_percentage > 0
-                          ? `تحقيق نسبة ${activeLesson.min_pass_percentage}% على الأقل`
-                          : 'إتمام وتسليم الاختبار'}
-                      </span>
-                    </div>
-
-                    {activePrereqStats && activePrereqStats.bestGradedPercentage !== null && (
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-200/70 dark:border-white/[0.08]">
-                        <span className="text-zinc-500 dark:text-zinc-400 font-bold">
-                          أعلى نسبة حققتها حتى الآن:
-                        </span>
-                        <span className="font-extrabold tabular-nums text-rose-600 dark:text-rose-400">
-                          {activePrereqStats.bestGradedPercentage}%
-                        </span>
-                      </div>
-                    )}
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileCheck2 className="w-4 h-4 text-brand-primary shrink-0" />
+                    <span className="font-bold truncate text-zinc-800 dark:text-zinc-200">
+                      {exam.title}
+                    </span>
                   </div>
-
-                  {isWaitingForEssayGrade && (
-                    <div className="rounded-2xl bg-brand-primary/[0.07] border border-brand-primary/20 p-4 text-xs font-bold text-zinc-800 dark:text-zinc-100 space-y-2.5">
-                      <div className="flex items-center justify-center gap-2">
-                        <Clock className="w-4 h-4 text-brand-primary shrink-0" />
-                        <span className="leading-relaxed">
-                          لقد سلمت الاختبار وبانتظار تصحيح المعلم للأسئلة المقالية — ستُفتح
-                          المحاضرة تلقائياً فور اعتماد النتيجة بنسبة{' '}
-                          <span className="tabular-nums">{activeLesson.min_pass_percentage}%</span> أو
-                          أعلى.
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={checkingUnlock}
-                        onClick={() => void handleManualUnlockRefresh()}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-brand-primary/30 text-brand-primary text-xs font-extrabold hover:opacity-90 transition-opacity"
-                      >
-                        <RefreshCw
-                          className={`w-3.5 h-3.5 ${checkingUnlock ? 'animate-spin' : ''}`}
-                        />
-                        <span>تحديث حالة القفل الآن</span>
-                      </button>
-                    </div>
+                  {stats && stats.bestGradedPercentage !== null ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-[11px] font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400 shrink-0">
+                      <CheckCircle2 className="w-3 h-3" />
+                      <span>{stats.bestGradedPercentage}%</span>
+                    </span>
+                  ) : stats?.hasPendingReview ? (
+                    <span className="text-[11px] font-extrabold text-amber-600 dark:text-amber-400 shrink-0">
+                      بانتظار التصحيح
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full bg-brand-primary text-white text-[10px] font-extrabold shrink-0">
+                      ابدأ
+                    </span>
                   )}
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 
-                  <div>
-                    <Link
-                      to={`/student/assessments/${activeLesson.prerequisite_assessment_id}`}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 h-11 rounded-full bg-brand-primary text-white font-extrabold text-sm shadow-lg shadow-brand-primary/20 hover:opacity-95 transition-opacity"
-                    >
-                      <FileCheck2 className="w-4 h-4" />
-                      <span>
-                        {activePrereqStats?.hasInProgress
-                          ? 'استكمال الاختبار الآن'
-                          : activePrereqStats
-                          ? 'الذهاب لإعادة الاختبار المطلوب'
-                          : `الذهاب لأداء: ${
-                              activeLesson.prerequisite_assessment_title || 'الاختبار المطلوب'
-                            }`}
-                      </span>
-                    </Link>
-                  </div>
-                </div>
-              ) : null}
+  /* Shared Active Lesson Details, PDF Notes & Linked Assessments Card */
+  const renderLessonDetailsCard = () => {
+    if (!activeLesson || !activeLesson.is_unlocked) return null;
+
+    return (
+      <div className="surface-card rounded-2xl p-4 sm:p-6 space-y-5">
+        {/* Top Row: Lesson Meta + Prev/Next Quick Navigation */}
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-white/[0.07] text-zinc-700 dark:text-zinc-300 text-[11px] font-extrabold tabular-nums">
+                  المحاضرة {activeLessonIndex + 1} من {lessons.length}
+                </span>
+                {activeLesson.section_title && (
+                  <span className="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-brand-primary/[0.1] text-brand-primary ring-1 ring-inset ring-brand-primary/20">
+                    {activeLesson.section_title}
+                  </span>
+                )}
+                {activeLesson.is_free_preview && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20">
+                    <Sparkles className="w-3 h-3" />
+                    <span>معاينة مجانية</span>
+                  </span>
+                )}
+              </div>
+
+              <h2 className="text-base sm:text-xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50 leading-snug">
+                {activeLesson.title}
+              </h2>
+            </div>
+
+            {/* External PDF Notes Button */}
+            {isSafeExternalUrl(activeLesson.pdf_url) && (
+              <a
+                href={activeLesson.pdf_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="فتح أو تحميل المذكرة في نافذة جديدة"
+                className="inline-flex items-center justify-center gap-2 px-4 h-10 rounded-full bg-brand-primary text-white hover:opacity-95 font-extrabold text-xs sm:text-sm shadow-md shadow-brand-primary/20 transition-opacity shrink-0"
+              >
+                <FileText className="w-4 h-4" />
+                <span>تحميل / فتح المذكرة</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
+          </div>
+
+          {/* Prev / Next Lesson Stepper Bar */}
+          {lessons.length > 1 && (
+            <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-zinc-100 dark:border-white/[0.06]">
+              <button
+                type="button"
+                disabled={!prevLesson}
+                onClick={() => prevLesson && handleSelectLesson(prevLesson.id, true)}
+                className="flex items-center justify-center sm:justify-start gap-2 px-3.5 h-10 rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50/70 dark:bg-white/[0.02] hover:border-brand-primary/50 text-xs font-extrabold text-zinc-700 dark:text-zinc-200 disabled:opacity-40 transition-colors min-w-0"
+              >
+                <ArrowRight className="w-4 h-4 shrink-0 text-brand-primary" />
+                <span className="truncate">
+                  {prevLesson ? `السابقة: ${prevLesson.title}` : 'المحاضرة السابقة'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!nextLesson}
+                onClick={() => nextLesson && handleSelectLesson(nextLesson.id, true)}
+                className="flex items-center justify-center sm:justify-end gap-2 px-3.5 h-10 rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50/70 dark:bg-white/[0.02] hover:border-brand-primary/50 text-xs font-extrabold text-zinc-700 dark:text-zinc-200 disabled:opacity-40 transition-colors min-w-0"
+              >
+                <span className="truncate">
+                  {nextLesson ? `التالية: ${nextLesson.title}` : 'المحاضرة التالية'}
+                </span>
+                <ArrowLeft className="w-4 h-4 shrink-0 text-brand-primary" />
+              </button>
             </div>
           )}
         </div>
 
-        {/* Sticky Curriculum & Assessments Playlist Sidebar */}
-        <aside className="lg:col-span-4 lg:sticky lg:top-20 surface-card rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-zinc-100 dark:border-white/[0.06] flex items-center justify-between">
-            <h3 className="text-sm font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
-              منهج ومحتوى الكورس
+        {/* Lesson Description */}
+        {activeLesson.description && (
+          <div className="pt-4 border-t border-zinc-100 dark:border-white/[0.06] space-y-1.5">
+            <h3 className="text-xs font-extrabold text-zinc-500 dark:text-zinc-400">
+              ملاحظات وتفاصيل المحاضرة
             </h3>
-            <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-[11px] font-bold tabular-nums text-zinc-600 dark:text-zinc-300">
-              {lessons.length} محاضرة
-            </span>
+            <p className="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed whitespace-pre-wrap">
+              {activeLesson.description}
+            </p>
           </div>
+        )}
 
-          <div className="divide-y divide-zinc-100 dark:divide-white/[0.06] max-h-[75vh] overflow-y-auto">
-            {groupedSections.map((group) => (
-              <div key={group.title} className="p-3 space-y-1.5">
-                <p className="px-2.5 py-1 text-[11px] font-extrabold text-zinc-500 dark:text-zinc-400">
-                  {group.title}
-                </p>
+        {/* Linked Assessments for Active Lesson */}
+        {activeLessonAssessments.length > 0 && (
+          <div className="pt-4 border-t border-zinc-100 dark:border-white/[0.06] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-extrabold text-zinc-500 dark:text-zinc-400">
+                التكليفات والاختبارات المرتبطة بهذه المحاضرة
+              </h3>
+              <span className="text-[11px] font-bold text-brand-primary tabular-nums">
+                {activeLessonAssessments.length}{' '}
+                {activeLessonAssessments.length === 1 ? 'اختبار' : 'اختبارات'}
+              </span>
+            </div>
 
-                {group.items.map((lesson, idx) => {
-                  const isSelected = lesson.id === activeLesson?.id;
-                  const linkedExams = assessmentsByLesson.get(lesson.id) || [];
-
-                  return (
-                    <div key={lesson.id} className="space-y-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedLessonId(lesson.id)}
-                        className={`relative w-full text-right rounded-xl p-3 transition-all flex items-start gap-3 ${
-                          isSelected
-                            ? 'bg-brand-primary/[0.09] ring-1 ring-inset ring-brand-primary/30 text-brand-primary'
-                            : 'hover:bg-zinc-50 dark:hover:bg-white/[0.03] border border-transparent'
-                        }`}
-                      >
-                        <span className="mt-0.5 shrink-0">
-                          {lesson.is_unlocked ? (
-                            <PlayCircle
-                              className={`w-5 h-5 ${
-                                isSelected
-                                  ? 'text-brand-primary'
-                                  : 'text-emerald-600 dark:text-emerald-400'
-                              }`}
-                            />
-                          ) : (
-                            <Lock className="w-4 h-4 text-amber-500 mt-0.5" />
-                          )}
-                        </span>
-
-                        <div className="flex-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              className={`text-xs sm:text-sm font-bold leading-snug ${
-                                isSelected
-                                  ? 'text-brand-primary font-extrabold'
-                                  : 'text-zinc-900 dark:text-zinc-100'
-                              }`}
-                            >
-                              <span className="tabular-nums">{idx + 1}.</span> {lesson.title}
-                            </span>
-                            {lesson.is_free_preview && (
-                              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-1 ring-inset ring-emerald-500/20 text-[10px] font-extrabold">
-                                <Sparkles className="w-2.5 h-2.5" />
-                                <span>مجانية</span>
-                              </span>
-                            )}
-                            {!lesson.is_unlocked && (
-                              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/20 text-[10px] font-extrabold">
-                                <span>مغلقة</span>
-                              </span>
-                            )}
-                          </div>
-
-                          {!lesson.is_unlocked && lesson.prerequisite_assessment_title && (
-                            <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold mt-1 tabular-nums">
-                              تتطلب: {lesson.prerequisite_assessment_title}
-                              {lesson.min_pass_percentage > 0
-                                ? ` (${lesson.min_pass_percentage}% فأكثر)`
-                                : ' (تسليم فقط)'}
-                            </p>
-                          )}
-                        </div>
-                      </button>
-
-                      {/* Nested Lesson Exams/Homework in Sidebar */}
-                      {linkedExams.map((exam) => {
-                        const stats = submissionStatsByAssessment.get(exam.id);
-                        return (
-                          <Link
-                            key={exam.id}
-                            to={`/student/assessments/${exam.id}`}
-                            className="mr-6 flex items-center justify-between gap-2 rounded-xl px-3 py-2 bg-zinc-50/80 dark:bg-zinc-900/60 hover:bg-brand-primary/[0.08] border border-zinc-200/70 dark:border-white/[0.06] text-xs transition-colors"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <FileCheck2 className="w-3.5 h-3.5 text-brand-primary shrink-0" />
-                              <span className="font-bold truncate text-zinc-800 dark:text-zinc-200">
-                                {exam.title}
-                              </span>
-                            </div>
-                            {stats && stats.bestGradedPercentage !== null ? (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400 shrink-0">
-                                <CheckCircle2 className="w-3 h-3" />
-                                <span>{stats.bestGradedPercentage}%</span>
-                              </span>
-                            ) : stats?.hasPendingReview ? (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-600 dark:text-amber-400 shrink-0">
-                                <Clock className="w-3 h-3" />
-                                <span>بانتظار التصحيح</span>
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-bold text-brand-primary shrink-0">
-                                {exam.type === 'exam' ? 'امتحان' : 'واجب'}
-                              </span>
-                            )}
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-
-            {/* Course-Level General Exams / Homework */}
-            {generalCourseAssessments.length > 0 && (
-              <div className="p-3 space-y-1.5">
-                <p className="px-2.5 py-1 text-[11px] font-extrabold text-zinc-500 dark:text-zinc-400">
-                  امتحانات شاملة على الكورس
-                </p>
-                {generalCourseAssessments.map((exam) => {
-                  const stats = submissionStatsByAssessment.get(exam.id);
-                  return (
-                    <Link
-                      key={exam.id}
-                      to={`/student/assessments/${exam.id}`}
-                      className="flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 bg-zinc-50/80 dark:bg-zinc-900/60 hover:bg-brand-primary/[0.08] border border-zinc-200/70 dark:border-white/[0.06] text-xs transition-colors"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <FileCheck2 className="w-4 h-4 text-brand-primary shrink-0" />
-                        <span className="font-bold truncate text-zinc-800 dark:text-zinc-200">
-                          {exam.title}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {activeLessonAssessments.map((exam) => {
+                const stats = submissionStatsByAssessment.get(exam.id);
+                return (
+                  <div
+                    key={exam.id}
+                    className="rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50/80 dark:bg-zinc-900/60 p-4 flex items-center justify-between gap-3 hover:border-brand-primary/40 transition-colors"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-brand-primary tabular-nums">
+                        <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {exam.type === 'exam' ? 'امتحان' : 'واجب'}
+                          {exam.duration_minutes ? ` • ${exam.duration_minutes} د` : ''}
                         </span>
                       </div>
-                      {stats && stats.bestGradedPercentage !== null ? (
-                        <span className="text-[11px] font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">
-                          {stats.bestGradedPercentage}%
-                        </span>
-                      ) : stats?.hasPendingReview ? (
-                        <span className="text-[11px] font-extrabold text-amber-600 dark:text-amber-400">
-                          بانتظار التصحيح
-                        </span>
-                      ) : (
-                        <span className="text-[11px] font-bold text-brand-primary">ابدأ</span>
+                      <p className="text-xs sm:text-sm font-extrabold text-zinc-900 dark:text-zinc-50 truncate">
+                        {exam.title}
+                      </p>
+                      {stats && stats.latest.status !== 'in_progress' && (
+                        <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                          {stats.bestGradedPercentage !== null
+                            ? `أعلى درجة: ${stats.bestGradedPercentage}%`
+                            : `آخر محاولة: ${stats.latest.percentage}%`}{' '}
+                          ({stats.hasPendingReview ? 'بانتظار التصحيح' : 'تم التصحيح'})
+                        </p>
                       )}
+                    </div>
+                    <Link
+                      to={`/student/assessments/${exam.id}`}
+                      className="px-4 h-9 inline-flex items-center justify-center rounded-full bg-brand-primary text-white text-xs font-extrabold shrink-0 hover:opacity-95 shadow-sm transition-opacity"
+                    >
+                      {stats?.hasInProgress
+                        ? 'استكمال'
+                        : stats
+                        ? 'إعادة / عرض'
+                        : 'ابدأ الآن'}
                     </Link>
-                  );
-                })}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  /* Video Stage OR Locked Lesson Cinema Screen */
+  const renderPlayerStage = () => {
+    if (!activeLesson) {
+      return (
+        <div className="surface-card rounded-3xl p-10 sm:p-12 text-center space-y-3">
+          <PlayCircle className="w-10 h-10 text-zinc-400 mx-auto" />
+          <p className="font-bold text-zinc-600 dark:text-zinc-300">
+            لم يتم إضافة محاضرات لهذا الكورس بعد.
+          </p>
+        </div>
+      );
+    }
+
+    if (activeLesson.is_unlocked && activeLesson.video_id) {
+      return (
+        <SmartVideoPlayer
+          videoProvider={activeLesson.video_provider}
+          videoId={activeLesson.video_id}
+          watermarkText={watermarkLabel}
+          onFirstPlay={recordPassiveLessonView}
+        />
+      );
+    }
+
+    /* Locked Lesson State (Enforced both in UI & PostgreSQL RLS!) */
+    return (
+      <div className="surface-card rounded-2xl sm:rounded-3xl p-6 sm:p-10 text-center space-y-5 border border-amber-500/20">
+        <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/20 text-xs font-extrabold">
+          <Lock className="w-3.5 h-3.5" />
+          <span>محاضرة مغلقة</span>
+        </div>
+
+        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-inset ring-amber-500/20 flex items-center justify-center mx-auto">
+          <Lock className="w-7 h-7 sm:w-8 sm:h-8" />
+        </div>
+
+        <div className="space-y-2 max-w-lg mx-auto">
+          <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50">
+            {activeLesson.title}
+          </h2>
+          <p className="text-xs sm:text-sm font-semibold text-amber-700 dark:text-amber-300 leading-relaxed">
+            {activeLesson.lock_reason || 'هذه المحاضرة مغلقة حالياً'}
+          </p>
+        </div>
+
+        {!isEnrolled && !isStaff ? (
+          <button
+            type="button"
+            onClick={() => setRedeemModalOpen(true)}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 h-11 rounded-full bg-brand-primary text-white font-extrabold text-sm shadow-lg shadow-brand-primary/20 hover:opacity-95 transition-opacity"
+          >
+            <KeyRound className="w-4 h-4" />
+            <span>تفعيل الاشتراك في الكورس لفتح المحاضرة</span>
+          </button>
+        ) : activeLesson.prerequisite_assessment_id ? (
+          <div className="space-y-4 max-w-md mx-auto">
+            {/* Structured Prerequisite Requirements Card */}
+            <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-white/[0.08] p-4 text-right space-y-2.5 text-xs sm:text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-zinc-500 dark:text-zinc-400 font-bold">
+                  {activePrereqAssessment?.type === 'homework'
+                    ? 'الواجب المطلوب:'
+                    : 'الاختبار المطلوب:'}
+                </span>
+                <span className="font-extrabold text-zinc-900 dark:text-zinc-50">
+                  {activeLesson.prerequisite_assessment_title || 'الاختبار السابق'}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-zinc-500 dark:text-zinc-400 font-bold">شرط الفتح:</span>
+                <span className="font-extrabold text-brand-primary tabular-nums">
+                  {activeLesson.min_pass_percentage > 0
+                    ? `تحقيق نسبة ${activeLesson.min_pass_percentage}% على الأقل`
+                    : 'إتمام وتسليم الاختبار'}
+                </span>
+              </div>
+
+              {activePrereqStats && activePrereqStats.bestGradedPercentage !== null && (
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-200/70 dark:border-white/[0.08]">
+                  <span className="text-zinc-500 dark:text-zinc-400 font-bold">
+                    أعلى نسبة حققتها حتى الآن:
+                  </span>
+                  <span className="font-extrabold tabular-nums text-rose-600 dark:text-rose-400">
+                    {activePrereqStats.bestGradedPercentage}%
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {isWaitingForEssayGrade && (
+              <div className="rounded-2xl bg-brand-primary/[0.07] border border-brand-primary/20 p-4 text-xs font-bold text-zinc-800 dark:text-zinc-100 space-y-2.5">
+                <div className="flex items-center justify-center gap-2">
+                  <Clock className="w-4 h-4 text-brand-primary shrink-0" />
+                  <span className="leading-relaxed">
+                    لقد سلمت الاختبار وبانتظار تصحيح المعلم للأسئلة المقالية — ستُفتح المحاضرة
+                    تلقائياً فور اعتماد النتيجة بنسبة{' '}
+                    <span className="tabular-nums">{activeLesson.min_pass_percentage}%</span> أو
+                    أعلى.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={checkingUnlock}
+                  onClick={() => void handleManualUnlockRefresh()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-brand-primary/30 text-brand-primary text-xs font-extrabold hover:opacity-90 transition-opacity"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${checkingUnlock ? 'animate-spin' : ''}`} />
+                  <span>تحديث حالة القفل الآن</span>
+                </button>
               </div>
             )}
+
+            <div>
+              <Link
+                to={`/student/assessments/${activeLesson.prerequisite_assessment_id}`}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 h-11 rounded-full bg-brand-primary text-white font-extrabold text-sm shadow-lg shadow-brand-primary/20 hover:opacity-95 transition-opacity"
+              >
+                <FileCheck2 className="w-4 h-4" />
+                <span>
+                  {activePrereqStats?.hasInProgress
+                    ? 'استكمال الاختبار الآن'
+                    : activePrereqStats
+                    ? 'الذهاب لإعادة الاختبار المطلوب'
+                    : `الذهاب لأداء: ${
+                        activeLesson.prerequisite_assessment_title || 'الاختبار المطلوب'
+                      }`}
+                </span>
+              </Link>
+            </div>
           </div>
-        </aside>
+        ) : null}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-4 sm:space-y-6">
+      {/* Compact Course Command Header */}
+      <div className="surface-card rounded-2xl p-3.5 sm:px-5 sm:py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link
+            to="/student"
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50 dark:bg-white/[0.03] hover:border-brand-primary/50 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0 transition-colors"
+            title="العودة إلى كورساتي"
+            aria-label="العودة إلى كورساتي"
+          >
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
+              <Link to="/student" className="hover:text-brand-primary transition-colors">
+                كورساتي
+              </Link>
+              <span>/</span>
+              <span className="tabular-nums text-brand-primary font-extrabold">
+                {lessons.length} محاضرة
+              </span>
+            </div>
+            <h1 className="text-base sm:text-xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50 truncate">
+              {course.title}
+            </h1>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {/* PC Theater Mode Toggle */}
+          <button
+            type="button"
+            onClick={() => setTheaterMode((prev) => !prev)}
+            className="hidden lg:inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full border border-zinc-200/80 dark:border-white/10 bg-zinc-50/80 dark:bg-white/[0.03] hover:border-brand-primary/50 text-xs font-extrabold text-zinc-700 dark:text-zinc-200 transition-colors"
+            title={theaterMode ? 'العودة للعرض الجانبي' : 'تكبير المشغل (وضع السينما)'}
+          >
+            {theaterMode ? (
+              <>
+                <Minimize2 className="w-3.5 h-3.5 text-brand-primary" />
+                <span>العرض القياسي</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="w-3.5 h-3.5 text-brand-primary" />
+                <span>وضع السينما</span>
+              </>
+            )}
+          </button>
+
+          {!isEnrolled && !isStaff && (
+            <button
+              type="button"
+              onClick={() => setRedeemModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 sm:px-5 h-9 sm:h-10 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-brand-primary/20 hover:opacity-95 transition-opacity"
+            >
+              <KeyRound className="w-4 h-4" />
+              <span>تفعيل الكورس</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Single-Mount Responsive Grid (Player NEVER unmounts on resize or Theater Mode toggle!) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
+        {/* Main Video Column */}
+        <div
+          className={`${theaterMode ? 'lg:col-span-12' : 'lg:col-span-8'} space-y-4 sm:space-y-5`}
+        >
+          <div className={theaterMode ? 'lg:max-w-5xl lg:mx-auto' : ''}>{renderPlayerStage()}</div>
+
+          {/* Mobile Quick Active Lesson Bar (Always visible under video on phones/tablets) */}
+          {activeLesson && activeLesson.is_unlocked && (
+            <div className="lg:hidden surface-card rounded-2xl p-3.5 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="text-[11px] font-extrabold text-brand-primary tabular-nums">
+                    المحاضرة {activeLessonIndex + 1} من {lessons.length}
+                    {activeLesson.section_title ? ` • ${activeLesson.section_title}` : ''}
+                  </span>
+                  <h2 className="text-sm font-extrabold text-zinc-950 dark:text-zinc-50 leading-snug mt-0.5">
+                    {activeLesson.title}
+                  </h2>
+                </div>
+                {isSafeExternalUrl(activeLesson.pdf_url) && (
+                  <a
+                    href={activeLesson.pdf_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-3 h-8 rounded-full bg-brand-primary text-white text-[11px] font-extrabold shrink-0"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>المذكرة</span>
+                  </a>
+                )}
+              </div>
+
+              {lessons.length > 1 && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={!prevLesson}
+                    onClick={() => prevLesson && handleSelectLesson(prevLesson.id, true)}
+                    className="inline-flex items-center justify-center gap-1.5 h-9 rounded-xl border border-zinc-200/80 dark:border-white/10 text-xs font-extrabold text-zinc-700 dark:text-zinc-200 disabled:opacity-40"
+                  >
+                    <ArrowRight className="w-3.5 h-3.5 text-brand-primary" />
+                    <span>السابقة</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!nextLesson}
+                    onClick={() => nextLesson && handleSelectLesson(nextLesson.id, true)}
+                    className="inline-flex items-center justify-center gap-1.5 h-9 rounded-xl border border-zinc-200/80 dark:border-white/10 text-xs font-extrabold text-zinc-700 dark:text-zinc-200 disabled:opacity-40"
+                  >
+                    <span>التالية</span>
+                    <ArrowLeft className="w-3.5 h-3.5 text-brand-primary" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Mobile Segmented Tabs: Curriculum vs. Lesson Details & Attachments */}
+          <div className="lg:hidden grid grid-cols-2 p-1 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/80 dark:border-white/[0.08]">
+            <button
+              type="button"
+              onClick={() => setMobileTab('curriculum')}
+              className={`inline-flex items-center justify-center gap-1.5 h-10 rounded-xl text-xs font-extrabold transition-all ${
+                mobileTab === 'curriculum'
+                  ? 'bg-white dark:bg-[#18181b] text-brand-primary shadow-sm ring-1 ring-black/5 dark:ring-white/10'
+                  : 'text-zinc-600 dark:text-zinc-400'
+              }`}
+            >
+              <ListVideo className="w-4 h-4" />
+              <span>منهج الكورس ({lessons.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab('details')}
+              className={`inline-flex items-center justify-center gap-1.5 h-10 rounded-xl text-xs font-extrabold transition-all ${
+                mobileTab === 'details'
+                  ? 'bg-white dark:bg-[#18181b] text-brand-primary shadow-sm ring-1 ring-black/5 dark:ring-white/10'
+                  : 'text-zinc-600 dark:text-zinc-400'
+              }`}
+            >
+              <FileCheck2 className="w-4 h-4" />
+              <span>المرفقات والاختبارات</span>
+              {hasActiveDetails && (
+                <span className="w-1.5 h-1.5 rounded-full bg-brand-primary shrink-0" />
+              )}
+            </button>
+          </div>
+
+          {/* Mobile Curriculum Tab Content */}
+          {mobileTab === 'curriculum' && (
+            <div className="lg:hidden">{renderCurriculumPanel(true)}</div>
+          )}
+
+          {/* Mobile Details Tab Content */}
+          {mobileTab === 'details' && (
+            <div className="lg:hidden">
+              {activeLesson && activeLesson.is_unlocked ? (
+                hasActiveDetails ? (
+                  renderLessonDetailsCard()
+                ) : (
+                  <div className="surface-card rounded-2xl p-8 text-center space-y-2">
+                    <FileText className="w-7 h-7 text-zinc-400 mx-auto" />
+                    <p className="text-xs font-bold text-zinc-500 dark:text-zinc-400">
+                      لا توجد مرفقات أو اختبارات إضافية مرتبطة بهذه المحاضرة.
+                    </p>
+                  </div>
+                )
+              ) : (
+                <div className="surface-card rounded-2xl p-6 text-center text-xs font-bold text-amber-600 dark:text-amber-400">
+                  هذه المحاضرة مغلقة حالياً — استوفِ شروط الفتح أعلاه للوصول لمرفقاتها.
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Desktop Standard-Mode Lesson Details (directly below player) */}
+          {!theaterMode && <div className="hidden lg:block">{renderLessonDetailsCard()}</div>}
+        </div>
+
+        {/* Desktop Theater Mode Bottom Row OR Standard Sticky Sidebar */}
+        {theaterMode ? (
+          <>
+            <div className="hidden lg:block lg:col-span-7">{renderLessonDetailsCard()}</div>
+            <aside className="hidden lg:block lg:col-span-5">{renderCurriculumPanel(false)}</aside>
+          </>
+        ) : (
+          <aside className="hidden lg:block lg:col-span-4">{renderCurriculumPanel(false)}</aside>
+        )}
       </div>
 
       <Modal

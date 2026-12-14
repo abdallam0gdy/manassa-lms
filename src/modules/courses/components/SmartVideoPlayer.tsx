@@ -591,7 +591,7 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
     ? 'fixed inset-0 z-[100] rounded-none border-0'
     : isNativeFullscreen
     ? 'w-full h-full rounded-none border-0'
-    : 'relative w-full aspect-video rounded-2xl border border-white/10';
+    : 'relative w-full aspect-video rounded-2xl ring-1 ring-black/10 dark:ring-white/10';
 
   // Pluggable Bunny Stream Adapter
   if (videoProvider === 'bunny') {
@@ -812,10 +812,10 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
               type="button"
               onClick={() => seekByOffset(-10)}
               disabled={!ready}
-              className="inline-flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] sm:text-xs font-bold transition-colors disabled:opacity-40 touch-manipulation"
+              className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-2 sm:py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] sm:text-xs font-bold whitespace-nowrap transition-colors disabled:opacity-40 touch-manipulation"
               title="رجوع 10 ثوانٍ"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
               <span>-10ث</span>
             </button>
 
@@ -824,10 +824,10 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
               type="button"
               onClick={() => seekByOffset(10)}
               disabled={!ready}
-              className="inline-flex items-center gap-1 px-2.5 py-2 sm:py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] sm:text-xs font-bold transition-colors disabled:opacity-40 touch-manipulation"
+              className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-2 sm:py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] sm:text-xs font-bold whitespace-nowrap transition-colors disabled:opacity-40 touch-manipulation"
               title="تقديم 10 ثوانٍ"
             >
-              <RotateCw className="w-3.5 h-3.5" />
+              <RotateCw className="w-3.5 h-3.5 shrink-0" />
               <span>+10ث</span>
             </button>
 

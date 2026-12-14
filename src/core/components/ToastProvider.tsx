@@ -48,7 +48,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       {children}
       <div
         aria-live="polite"
-        className="no-print fixed bottom-5 left-4 right-4 sm:right-auto sm:left-6 z-[100] flex flex-col gap-2.5 max-w-md w-auto pointer-events-none"
+        className="no-print fixed bottom-20 lg:bottom-5 left-3 right-3 sm:right-auto sm:left-6 z-[100] flex flex-col gap-2.5 max-w-md w-auto pointer-events-none"
       >
         {toasts.map((toast) => {
           const isSuccess = toast.variant === 'success';

@@ -593,108 +593,195 @@ export const TeacherStudentsPage: React.FC = () => {
           )}
         </div>
       ) : (
-        <div className="surface-card rounded-2xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-right text-sm">
-              <thead className="bg-zinc-50/80 dark:bg-zinc-900/70 text-xs font-extrabold text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/80 dark:border-white/[0.08]">
-                <tr>
-                  <th className="px-5 py-4">اسم الطالب</th>
-                  <th className="px-5 py-4">هاتف الطالب / ولي الأمر</th>
-                  <th className="px-5 py-4">الصف والشعبة</th>
-                  <th className="px-5 py-4">الحضور</th>
-                  <th className="px-5 py-4">حد الأجهزة</th>
-                  <th className="px-5 py-4">الحالة</th>
-                  <th className="px-5 py-4">الإدارة</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
-                {filteredStudents.map((st) => (
-                  <tr
-                    key={st.id}
-                    className="hover:bg-zinc-50/70 dark:hover:bg-white/[0.02] transition-colors"
-                  >
-                    <td className="px-5 py-4">
-                      <p className="font-extrabold text-zinc-900 dark:text-zinc-50">
-                        {st.full_name}
-                      </p>
-                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
-                        سُجل: {formatArabicDate(st.created_at)}
-                      </p>
-                    </td>
+        <>
+          {/* Mobile & Tablet Card List */}
+          <div className="lg:hidden space-y-3">
+            {filteredStudents.map((st) => (
+              <div key={st.id} className="surface-card rounded-2xl p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-extrabold text-sm text-zinc-900 dark:text-zinc-50 truncate">
+                      {st.full_name}
+                    </p>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      سُجل: {formatArabicDate(st.created_at)}
+                    </p>
+                  </div>
+                  {st.is_banned ? (
+                    <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-400 ring-1 ring-inset ring-rose-500/20 text-[11px] font-extrabold">
+                      محظور
+                    </span>
+                  ) : (
+                    <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-[11px] font-extrabold">
+                      نشط
+                    </span>
+                  )}
+                </div>
 
-                    <td className="px-5 py-4 text-xs font-mono tabular-nums">
-                      <p className="font-bold text-zinc-800 dark:text-zinc-200">{st.phone}</p>
-                      {st.parent_phone && (
-                        <p className="text-zinc-500 dark:text-zinc-400 mt-0.5">
-                          ولي الأمر: {st.parent_phone}
-                        </p>
-                      )}
-                    </td>
+                {/* Academic & Phone Pills */}
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span className="px-2.5 py-0.5 rounded-full bg-brand-primary/10 text-brand-primary font-extrabold">
+                    {getGradeLabel(st.grade_level, true)}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-zinc-700 dark:text-zinc-300 font-bold">
+                    {getEducationTypeLabel(st.education_type)}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-zinc-700 dark:text-zinc-300 font-bold">
+                    {getStudyModeLabel(st.study_mode)}
+                  </span>
+                  {st.academic_track && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-300 font-semibold">
+                      {getTrackLabel(st.academic_track, tenant.settings.academic_tracks)}
+                    </span>
+                  )}
+                </div>
 
-                    <td className="px-5 py-4 text-xs">
-                      <span className="font-extrabold text-brand-primary">
-                        {getGradeLabel(st.grade_level, true)}
-                      </span>{' '}
-                      • <span className="text-zinc-600 dark:text-zinc-300">{getEducationTypeLabel(st.education_type)}</span>
-                      {st.academic_track && (
-                        <p className="text-zinc-500 dark:text-zinc-400 mt-0.5">
-                          {getTrackLabel(st.academic_track, tenant.settings.academic_tracks)}
-                        </p>
-                      )}
-                    </td>
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-100 dark:border-white/[0.06] text-xs">
+                  <div className="font-mono tabular-nums">
+                    <span className="block text-[10px] font-sans text-zinc-400">موبايل الطالب</span>
+                    <span className="font-bold text-zinc-800 dark:text-zinc-200">{st.phone}</span>
+                  </div>
+                  <div className="font-mono tabular-nums">
+                    <span className="block text-[10px] font-sans text-zinc-400">ولي الأمر</span>
+                    <span className="font-semibold text-zinc-600 dark:text-zinc-300">
+                      {st.parent_phone || '—'}
+                    </span>
+                  </div>
+                </div>
 
-                    <td className="px-5 py-4 text-xs font-bold text-zinc-700 dark:text-zinc-300">
-                      {getStudyModeLabel(st.study_mode)}
-                    </td>
-
-                    <td className="px-5 py-4 text-xs font-extrabold tabular-nums">
-                      <span className="inline-flex items-center gap-1.5">
-                        <Smartphone className="w-3.5 h-3.5 text-brand-primary shrink-0" />
-                        <span>
-                          {deviceCountsByUser[st.id] || 0} /{' '}
-                          {st.max_devices_override ?? tenant.settings.default_max_devices} جهاز
-                        </span>
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-100 dark:border-white/[0.06]">
+                  <div className="text-xs font-extrabold tabular-nums">
+                    <span className="inline-flex items-center gap-1.5 text-zinc-800 dark:text-zinc-200">
+                      <Smartphone className="w-3.5 h-3.5 text-brand-primary shrink-0" />
+                      <span>
+                        {deviceCountsByUser[st.id] || 0} /{' '}
+                        {st.max_devices_override ?? tenant.settings.default_max_devices} جهاز
                       </span>
-                      {st.max_devices_override !== null && (
-                        <span className="mr-1 text-[10px] text-amber-600 dark:text-amber-400">
-                          (مخصص)
-                        </span>
-                      )}
-                      {st.max_attempts_override !== null && st.max_attempts_override !== undefined && (
-                        <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
-                          محاولات الامتحان: {st.max_attempts_override} محاولة
-                        </p>
-                      )}
-                    </td>
+                    </span>
+                    {st.max_attempts_override !== null && st.max_attempts_override !== undefined && (
+                      <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                        محاولات: {st.max_attempts_override}
+                      </p>
+                    )}
+                  </div>
 
-                    <td className="px-5 py-4">
-                      {st.is_banned ? (
-                        <span className="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-400 ring-1 ring-inset ring-rose-500/20 text-xs font-extrabold">
-                          محظور
-                        </span>
-                      ) : (
-                        <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-xs font-extrabold">
-                          نشط
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="px-5 py-4">
-                      <button
-                        type="button"
-                        onClick={() => openStudentDetails(st)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-primary/[0.08] hover:bg-brand-primary text-brand-primary hover:text-white ring-1 ring-inset ring-brand-primary/20 text-xs font-extrabold transition-colors"
-                      >
-                        <Settings2 className="w-3.5 h-3.5" />
-                        <span>الأجهزة والامتحانات</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                  <button
+                    type="button"
+                    onClick={() => openStudentDetails(st)}
+                    className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-brand-primary/[0.1] hover:bg-brand-primary text-brand-primary hover:text-white ring-1 ring-inset ring-brand-primary/25 text-xs font-extrabold transition-colors"
+                  >
+                    <Settings2 className="w-3.5 h-3.5" />
+                    <span>الأجهزة والامتحانات</span>
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
-        </div>
+
+          {/* Desktop Table */}
+          <div className="hidden lg:block surface-card rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-right text-sm">
+                <thead className="bg-zinc-50/80 dark:bg-zinc-900/70 text-xs font-extrabold text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/80 dark:border-white/[0.08]">
+                  <tr>
+                    <th className="px-5 py-4">اسم الطالب</th>
+                    <th className="px-5 py-4">هاتف الطالب / ولي الأمر</th>
+                    <th className="px-5 py-4">الصف والشعبة</th>
+                    <th className="px-5 py-4">الحضور</th>
+                    <th className="px-5 py-4">حد الأجهزة</th>
+                    <th className="px-5 py-4">الحالة</th>
+                    <th className="px-5 py-4">الإدارة</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
+                  {filteredStudents.map((st) => (
+                    <tr
+                      key={st.id}
+                      className="hover:bg-zinc-50/70 dark:hover:bg-white/[0.02] transition-colors"
+                    >
+                      <td className="px-5 py-4">
+                        <p className="font-extrabold text-zinc-900 dark:text-zinc-50">
+                          {st.full_name}
+                        </p>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                          سُجل: {formatArabicDate(st.created_at)}
+                        </p>
+                      </td>
+
+                      <td className="px-5 py-4 text-xs font-mono tabular-nums">
+                        <p className="font-bold text-zinc-800 dark:text-zinc-200">{st.phone}</p>
+                        {st.parent_phone && (
+                          <p className="text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            ولي الأمر: {st.parent_phone}
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="px-5 py-4 text-xs">
+                        <span className="font-extrabold text-brand-primary">
+                          {getGradeLabel(st.grade_level, true)}
+                        </span>{' '}
+                        • <span className="text-zinc-600 dark:text-zinc-300">{getEducationTypeLabel(st.education_type)}</span>
+                        {st.academic_track && (
+                          <p className="text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            {getTrackLabel(st.academic_track, tenant.settings.academic_tracks)}
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="px-5 py-4 text-xs font-bold text-zinc-700 dark:text-zinc-300">
+                        {getStudyModeLabel(st.study_mode)}
+                      </td>
+
+                      <td className="px-5 py-4 text-xs font-extrabold tabular-nums">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Smartphone className="w-3.5 h-3.5 text-brand-primary shrink-0" />
+                          <span>
+                            {deviceCountsByUser[st.id] || 0} /{' '}
+                            {st.max_devices_override ?? tenant.settings.default_max_devices} جهاز
+                          </span>
+                        </span>
+                        {st.max_devices_override !== null && (
+                          <span className="mr-1 text-[10px] text-amber-600 dark:text-amber-400">
+                            (مخصص)
+                          </span>
+                        )}
+                        {st.max_attempts_override !== null && st.max_attempts_override !== undefined && (
+                          <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                            محاولات الامتحان: {st.max_attempts_override} محاولة
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="px-5 py-4">
+                        {st.is_banned ? (
+                          <span className="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-400 ring-1 ring-inset ring-rose-500/20 text-xs font-extrabold">
+                            محظور
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-xs font-extrabold">
+                            نشط
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <button
+                          type="button"
+                          onClick={() => openStudentDetails(st)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-primary/[0.08] hover:bg-brand-primary text-brand-primary hover:text-white ring-1 ring-inset ring-brand-primary/20 text-xs font-extrabold transition-colors"
+                        >
+                          <Settings2 className="w-3.5 h-3.5" />
+                          <span>الأجهزة والامتحانات</span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
 
       {/* Student Full Details, Devices & Enrollments Drawer/Modal */}

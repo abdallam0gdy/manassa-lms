@@ -6,10 +6,12 @@ import {
   LayoutDashboard,
   LogIn,
   LogOut,
+  Menu,
   MessageCircle,
   Moon,
   Sun,
   UserPlus,
+  X,
 } from 'lucide-react';
 import { useTenant } from '@/core/tenant/TenantProvider';
 import { useAuth } from '@/core/security/AuthProvider';
@@ -52,6 +54,7 @@ export const ThemeShell: React.FC<ThemeShellProps> = ({ children }) => {
     if (!isLandingRoute) return true;
     return hasShazlyIntroPlayed();
   });
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const handleIntroComplete = useCallback(() => {
     setIntroDone(true);
@@ -271,8 +274,50 @@ export const ThemeShell: React.FC<ThemeShellProps> = ({ children }) => {
                   </Link>
                 </>
               )}
+              {/* Mobile Cardinal Menu Toggle */}
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen((prev) => !prev)}
+                className="xl:hidden flex items-center justify-center w-9 h-9 rounded-xl border border-[#C2A673]/30 hover:border-[#C2A673] bg-[#C2A673]/5 text-[#C2A673] transition-all active:scale-95"
+                aria-label="قائمة أقسام الصفحة"
+              >
+                {mobileNavOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+              </button>
             </div>
           </nav>
+
+          {/* Collapsible Mobile / Tablet Cardinal Navigation Drawer */}
+          {mobileNavOpen && (
+            <div className="xl:hidden max-w-7xl mx-auto mt-2 surface-glass rounded-2xl p-3 pointer-events-auto shadow-xl grid grid-cols-2 gap-2">
+              {navLinks.map((item) =>
+                isLandingRoute ? (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    onClick={() => setMobileNavOpen(false)}
+                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-[#C2A673]/[0.08] border border-[#C2A673]/20 text-xs font-extrabold text-main hover:border-[#C2A673]"
+                  >
+                    <span dir="ltr" className="font-mono text-[10px] text-[#C2A673]">
+                      {item.letter}
+                    </span>
+                    <span>{item.label}</span>
+                  </a>
+                ) : (
+                  <Link
+                    key={item.id}
+                    to={`/#${item.id}`}
+                    onClick={() => setMobileNavOpen(false)}
+                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-[#C2A673]/[0.08] border border-[#C2A673]/20 text-xs font-extrabold text-main hover:border-[#C2A673]"
+                  >
+                    <span dir="ltr" className="font-mono text-[10px] text-[#C2A673]">
+                      {item.letter}
+                    </span>
+                    <span>{item.label}</span>
+                  </Link>
+                )
+              )}
+            </div>
+          )}
         </header>
 
         {/* Main View */}
@@ -280,13 +325,13 @@ export const ThemeShell: React.FC<ThemeShellProps> = ({ children }) => {
           {children}
         </div>
 
-        {/* Floating WhatsApp Support Button (Bottom-Right so it NEVER overlaps Bottom-Left Mini Compass HUD) */}
+        {/* Floating WhatsApp Support Button (Compact circle on mobile so it never crowds Mini HUD) */}
         {whatsappLink && (
           <a
             href={whatsappLink}
             target="_blank"
             rel="noopener noreferrer"
-            className="no-print fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-3 shadow-lg shadow-emerald-950/35 transition-all hover:scale-105 active:scale-95"
+            className="no-print fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 inline-flex items-center justify-center gap-2 w-12 h-12 sm:w-auto sm:h-auto rounded-full bg-emerald-600 hover:bg-emerald-500 text-white sm:px-4 sm:py-3 shadow-lg shadow-emerald-950/35 transition-all hover:scale-105 active:scale-95"
             aria-label="تواصل عبر واتساب للدعم"
             title="تواصل عبر واتساب"
           >

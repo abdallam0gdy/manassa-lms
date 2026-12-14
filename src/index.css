@@ -14,11 +14,14 @@
     direction: rtl;
     font-family: 'Cairo', system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
     background-color: #fafafa;
     color: #18181b;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -68,6 +71,10 @@
 
   .animate-toast-in {
     animation: toast-in 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
 

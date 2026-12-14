@@ -192,17 +192,17 @@ export const StudentLayout: React.FC = () => {
 
       {/* Main Content Area + Minimal Glass Topbar */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="no-print sticky top-0 z-30 h-[72px] bg-white/80 dark:bg-[#09090b]/80 backdrop-blur-xl border-b border-zinc-200/80 dark:border-white/[0.08] px-4 sm:px-8 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <header className="no-print sticky top-0 z-30 h-14 lg:h-[72px] bg-white/80 dark:bg-[#09090b]/80 backdrop-blur-xl border-b border-zinc-200/80 dark:border-white/[0.08] px-3.5 sm:px-8 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#111114]"
+              className="lg:hidden p-2 rounded-xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#111114] shrink-0"
               aria-label="فتح القائمة"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
+            <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50 truncate">
               منصة الطالب التعليمية
             </h2>
           </div>
@@ -242,10 +242,53 @@ export const StudentLayout: React.FC = () => {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 px-3.5 py-4 sm:p-6 lg:p-8 pb-24 lg:pb-8 max-w-7xl w-full mx-auto">
           <Outlet />
         </main>
       </div>
+
+      {/* Native-Style Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="التنقل السفلي للطالب"
+        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#0B0B0D]/95 backdrop-blur-xl border-t border-zinc-200/80 dark:border-white/[0.08] pb-safe"
+      >
+        <div className="grid grid-cols-4 h-16 px-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  `flex flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-extrabold transition-colors ${
+                    isActive
+                      ? 'text-brand-primary'
+                      : 'text-zinc-500 dark:text-zinc-400 active:text-zinc-900 dark:active:text-zinc-100'
+                  }`
+                }
+              >
+                <Icon className="w-5 h-5" />
+                <span className="truncate max-w-full px-1">
+                  {item.to === '/student'
+                    ? 'كورساتي'
+                    : item.to === '/student/results'
+                    ? 'نتائجي'
+                    : 'حسابي'}
+                </span>
+              </NavLink>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="flex flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-extrabold text-zinc-500 dark:text-zinc-400 active:text-brand-primary transition-colors"
+          >
+            <Menu className="w-5 h-5" />
+            <span>المزيد</span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 };

@@ -479,28 +479,28 @@ export const ExamRunnerPage: React.FC = () => {
 
   return (
     <LazyThemeShell themeKey={tenant.theme_key}>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-8">
         {/* Sticky Distraction-Free Exam Header Bar + Live Progress Track */}
-        <div className="sticky top-[72px] sm:top-20 z-30 rounded-2xl bg-white/90 dark:bg-[#111114]/90 backdrop-blur-xl border border-zinc-200/80 dark:border-white/[0.08] shadow-sm overflow-hidden mb-6">
-          <div className="p-4 flex flex-wrap items-center justify-between gap-4">
-            <div>
+        <div className="sticky top-[66px] sm:top-20 z-30 rounded-2xl bg-white/95 dark:bg-[#111114]/95 backdrop-blur-xl border border-zinc-200/80 dark:border-white/[0.08] shadow-sm overflow-hidden mb-5 sm:mb-6">
+          <div className="p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold text-brand-primary">
+                <span className="text-[11px] sm:text-xs font-bold text-brand-primary">
                   {assessment.type === 'exam' ? 'امتحان إلكتروني' : 'واجب تطبيقي'}
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-[11px] font-bold tabular-nums text-zinc-600 dark:text-zinc-300">
+                <span className="px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-[10px] sm:text-[11px] font-bold tabular-nums text-zinc-600 dark:text-zinc-300">
                   المحاولة {attemptNumber} من {assessment.max_attempts}
                 </span>
               </div>
-              <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50 mt-0.5">
+              <h1 className="text-sm sm:text-lg font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50 mt-0.5 truncate">
                 {assessment.title}
               </h1>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto">
               {remainingSeconds !== null && (
                 <div
-                  className={`inline-flex items-center gap-2 px-3.5 h-10 rounded-full font-mono tabular-nums text-sm font-extrabold border ${
+                  className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 h-9 sm:h-10 rounded-full font-mono tabular-nums text-xs sm:text-sm font-extrabold border shrink-0 ${
                     remainingSeconds <= 60
                       ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400 animate-pulse'
                       : remainingSeconds <= 180
@@ -508,7 +508,7 @@ export const ExamRunnerPage: React.FC = () => {
                       : 'bg-zinc-100 dark:bg-white/[0.06] border-zinc-200/80 dark:border-white/10 text-zinc-800 dark:text-zinc-100'
                   }`}
                 >
-                  <Clock className="w-4 h-4" />
+                  <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   <span>{formatCountdown(remainingSeconds)}</span>
                 </div>
               )}
@@ -517,9 +517,9 @@ export const ExamRunnerPage: React.FC = () => {
                 type="button"
                 onClick={() => setConfirmOpen(true)}
                 disabled={submitting || questions.length === 0}
-                className="inline-flex items-center gap-2 px-5 h-10 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-600/20 transition-colors disabled:opacity-50"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-5 h-9 sm:h-10 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-emerald-600/20 transition-colors disabled:opacity-50"
               >
-                <Send className="w-4 h-4" />
+                <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 <span>تسليم الإجابات</span>
               </button>
             </div>
@@ -718,15 +718,15 @@ export const ExamRunnerPage: React.FC = () => {
                   )}
 
                   {/* Next / Prev Navigation */}
-                  <div className="flex items-center justify-between pt-5 border-t border-zinc-100 dark:border-white/[0.06]">
+                  <div className="flex items-center justify-between gap-2.5 pt-5 border-t border-zinc-100 dark:border-white/[0.06]">
                     <button
                       type="button"
                       disabled={currentIdx === 0}
                       onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                      className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full border border-zinc-200 dark:border-white/10 text-xs sm:text-sm font-bold disabled:opacity-40 hover:border-brand-primary/50 transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 px-4 h-11 rounded-full border border-zinc-200 dark:border-white/10 text-xs sm:text-sm font-bold disabled:opacity-40 hover:border-brand-primary/50 transition-colors"
                     >
                       <ArrowRight className="w-4 h-4" />
-                      <span>السؤال السابق</span>
+                      <span>السابق</span>
                     </button>
 
                     {currentIdx < questions.length - 1 ? (
@@ -735,7 +735,7 @@ export const ExamRunnerPage: React.FC = () => {
                         onClick={() =>
                           setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))
                         }
-                        className="inline-flex items-center gap-1.5 px-5 h-10 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-bold shadow-md shadow-brand-primary/20 hover:opacity-95 transition-opacity"
+                        className="inline-flex items-center justify-center gap-1.5 px-5 h-11 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-bold shadow-md shadow-brand-primary/20 hover:opacity-95 transition-opacity"
                       >
                         <span>السؤال التالي</span>
                         <ArrowLeft className="w-4 h-4" />
@@ -744,7 +744,7 @@ export const ExamRunnerPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setConfirmOpen(true)}
-                        className="inline-flex items-center gap-1.5 px-5 h-10 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-emerald-600/20 transition-colors"
+                        className="inline-flex items-center justify-center gap-1.5 px-5 h-11 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-emerald-600/20 transition-colors"
                       >
                         <Send className="w-4 h-4" />
                         <span>إنهاء وتسليم</span>

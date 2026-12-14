@@ -585,10 +585,10 @@ const ShazlyLandingContent: React.FC = () => {
             handleHudClick();
           }
         }}
-        className="no-print fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 surface-glass rounded-2xl p-2 sm:p-2.5 pr-3 sm:pr-4 flex items-center gap-3 shadow-2xl cursor-pointer select-none group"
+        className="no-print fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 surface-glass rounded-2xl p-1.5 sm:p-2.5 sm:pr-4 flex items-center gap-2 sm:gap-3 shadow-2xl cursor-pointer select-none group"
         title="انقر للانتقال إلى الاتجاه التالي"
       >
-        <div className="flex flex-col text-right min-w-[82px] sm:min-w-[100px]">
+        <div className="hidden sm:flex flex-col text-right min-w-[96px]">
           <div className="flex items-center justify-end gap-1.5">
             <span
               ref={hudDirRef}
@@ -721,10 +721,10 @@ const ShazlyLandingContent: React.FC = () => {
               )}
 
               {/* Magnetic Interactive CTAs */}
-              <div className="hero-stagger flex flex-wrap items-center gap-4 pt-2">
+              <div className="hero-stagger flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 pt-2">
                 <a
                   href="#sec-south"
-                  className="magnetic-cta-static btn-gold px-7 py-4 rounded-2xl inline-flex items-center gap-3 text-base cursor-pointer"
+                  className="magnetic-cta-static btn-gold px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl inline-flex items-center justify-center gap-3 text-sm sm:text-base cursor-pointer"
                 >
                   <span>اكتشف وجهتك الدراسية</span>
                   <CtaCompassIcon subtleBg />
@@ -732,7 +732,7 @@ const ShazlyLandingContent: React.FC = () => {
 
                 <Link
                   to={isAuthenticated ? (isStaff ? '/teacher' : '/student') : '/register'}
-                  className="magnetic-cta-static btn-outline-gold px-6 py-4 rounded-2xl inline-flex items-center gap-3 text-base cursor-pointer"
+                  className="magnetic-cta-static btn-outline-gold px-5 sm:px-6 py-3.5 sm:py-4 rounded-2xl inline-flex items-center justify-center gap-3 text-sm sm:text-base cursor-pointer"
                 >
                   <span>
                     {isAuthenticated
@@ -759,37 +759,37 @@ const ShazlyLandingContent: React.FC = () => {
               </div>
 
               {/* Precision Academic Metrics Strip */}
-              <div className="hero-stagger grid grid-cols-3 gap-4 pt-6 border-t border-[#C2A673]/20 max-w-lg">
+              <div className="hero-stagger grid grid-cols-3 gap-2.5 sm:gap-4 pt-6 border-t border-[#C2A673]/20 max-w-lg">
                 <div>
                   <div
                     dir="ltr"
-                    className="font-mono text-2xl sm:text-3xl font-bold text-[#C2A673] text-right tabular-nums"
+                    className="font-mono text-xl sm:text-3xl font-bold text-[#C2A673] text-right tabular-nums"
                   >
                     {courses.length > 0 ? courses.length : '3'}
                   </div>
-                  <div className="text-xs sm:text-sm font-semibold text-sub mt-0.5">
+                  <div className="text-[11px] sm:text-sm font-semibold text-sub mt-0.5">
                     {courses.length > 0 ? 'كورس ومسار متاح' : 'صفوف ثانوية'}
                   </div>
                 </div>
-                <div className="border-r border-[#C2A673]/20 pr-4">
+                <div className="border-r border-[#C2A673]/20 pr-2.5 sm:pr-4">
                   <div
                     dir="ltr"
-                    className="font-mono text-2xl sm:text-3xl font-bold text-[#C2A673] text-right tabular-nums"
+                    className="font-mono text-xl sm:text-3xl font-bold text-[#C2A673] text-right tabular-nums"
                   >
                     {totalLessonsCount > 0 ? totalLessonsCount : '360°'}
                   </div>
-                  <div className="text-xs sm:text-sm font-semibold text-sub mt-0.5">
+                  <div className="text-[11px] sm:text-sm font-semibold text-sub mt-0.5">
                     {totalLessonsCount > 0 ? 'محاضرة وشرح' : 'تغطية شاملة للمنهج'}
                   </div>
                 </div>
-                <div className="border-r border-[#C2A673]/20 pr-4">
+                <div className="border-r border-[#C2A673]/20 pr-2.5 sm:pr-4">
                   <div
                     dir="ltr"
-                    className="font-mono text-2xl sm:text-3xl font-bold text-[#C2A673] text-right tabular-nums"
+                    className="font-mono text-xl sm:text-3xl font-bold text-[#C2A673] text-right tabular-nums"
                   >
                     {totalAssessmentsCount > 0 ? totalAssessmentsCount : '100%'}
                   </div>
-                  <div className="text-xs sm:text-sm font-semibold text-sub mt-0.5">
+                  <div className="text-[11px] sm:text-sm font-semibold text-sub mt-0.5">
                     {totalAssessmentsCount > 0 ? 'اختبار وواجب' : 'نظام التقييم الحديث'}
                   </div>
                 </div>
@@ -806,7 +806,7 @@ const ShazlyLandingContent: React.FC = () => {
                 <svg
                   ref={heroCompassSvgRef}
                   id="hero-compass-svg"
-                  className="w-[340px] h-[340px] sm:w-[520px] sm:h-[520px] xl:w-[590px] xl:h-[590px] overflow-visible"
+                  className="w-[290px] h-[290px] sm:w-[520px] sm:h-[520px] xl:w-[590px] xl:h-[590px] overflow-visible"
                   viewBox="0 0 600 600"
                   fill="none"
                 >
