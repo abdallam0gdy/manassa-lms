@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ClipboardCheck,
   GraduationCap,
   Loader2,
   Palette,
@@ -26,6 +27,9 @@ export const TeacherSettingsPage: React.FC = () => {
   const [secondaryColor, setSecondaryColor] = useState(tenant.secondary_color);
   const [defaultMaxDevices, setDefaultMaxDevices] = useState(
     tenant.settings.default_max_devices || 1
+  );
+  const [defaultMaxExamAttempts, setDefaultMaxExamAttempts] = useState(
+    tenant.settings.default_max_exam_attempts || 1
   );
 
   // Hero Configuration
@@ -60,6 +64,7 @@ export const TeacherSettingsPage: React.FC = () => {
     setPrimaryColor(tenant.primary_color);
     setSecondaryColor(tenant.secondary_color);
     setDefaultMaxDevices(tenant.settings.default_max_devices || 1);
+    setDefaultMaxExamAttempts(tenant.settings.default_max_exam_attempts || 1);
     setTeacherName(tenant.hero_config.teacher_name || '');
     setTeacherTitle(tenant.hero_config.teacher_title || '');
     setTeacherPhotoUrl(tenant.hero_config.teacher_photo_url || '');
@@ -137,6 +142,10 @@ export const TeacherSettingsPage: React.FC = () => {
     }
 
     const safeMaxDevices = Math.max(1, Math.min(10, Math.floor(Number(defaultMaxDevices || 1))));
+    const safeMaxAttempts = Math.max(
+      1,
+      Math.min(20, Math.floor(Number(defaultMaxExamAttempts || 1)))
+    );
 
     setSaving(true);
     try {
@@ -159,6 +168,7 @@ export const TeacherSettingsPage: React.FC = () => {
       const updatedSettings = {
         ...tenant.settings,
         default_max_devices: safeMaxDevices,
+        default_max_exam_attempts: safeMaxAttempts,
         academic_tracks: cleanedTracks,
       };
 
@@ -191,6 +201,7 @@ export const TeacherSettingsPage: React.FC = () => {
 
       setTracks(cleanedTracks);
       setDefaultMaxDevices(safeMaxDevices);
+      setDefaultMaxExamAttempts(safeMaxAttempts);
 
       // Silent background sync with DB (never flashes full-screen loading spinner!)
       await refreshTenant(true);
@@ -264,7 +275,7 @@ export const TeacherSettingsPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
             <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
               اللون الأساسي للمنصة
@@ -318,6 +329,21 @@ export const TeacherSettingsPage: React.FC = () => {
               max={10}
               value={defaultMaxDevices}
               onChange={(e) => setDefaultMaxDevices(Number(e.target.value))}
+              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+            />
+          </div>
+
+          <div>
+            <label className="text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5 flex items-center gap-1">
+              <ClipboardCheck className="w-3.5 h-3.5 text-brand-primary" />
+              <span>محاولات الامتحان الافتراضية</span>
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={20}
+              value={defaultMaxExamAttempts}
+              onChange={(e) => setDefaultMaxExamAttempts(Number(e.target.value))}
               className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
             />
           </div>

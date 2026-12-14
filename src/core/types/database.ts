@@ -17,6 +17,7 @@ export interface AcademicTrackItem {
 
 export interface TenantSettings {
   default_max_devices: number;
+  default_max_exam_attempts?: number;
   is_multi_teacher: boolean;
   academic_tracks: AcademicTrackItem[];
 }
@@ -67,6 +68,7 @@ export interface Profile {
   academic_track: string | null;
   study_mode: StudyMode | null;
   max_devices_override: number | null;
+  max_attempts_override: number | null;
   active_session_id: string | null;
   is_banned: boolean;
   created_at: string;

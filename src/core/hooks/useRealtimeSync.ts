@@ -99,6 +99,8 @@ export function useTeacherRealtime(): void {
             void queryClient.invalidateQueries({ queryKey: ['pending-essays-count', tenant.id] });
             void queryClient.invalidateQueries({ queryKey: ['pending-essay-reviews', tenant.id] });
             void queryClient.invalidateQueries({ queryKey: ['teacher-overview-stats', tenant.id] });
+            void queryClient.invalidateQueries({ queryKey: ['teacher-student-submissions'] });
+            void queryClient.invalidateQueries({ queryKey: ['teacher-all-submissions', tenant.id] });
 
             const nextRow = payload.new as Partial<AssessmentSubmission>;
             const prevRow = payload.old as Partial<AssessmentSubmission>;
@@ -256,3 +258,4 @@ export function useStudentRealtime(): void {
     };
   }, [profile?.id, queryClient, toast]);
 }
+

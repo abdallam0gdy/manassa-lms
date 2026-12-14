@@ -27,6 +27,11 @@ function normalizeTenantRecord(raw: Record<string, unknown>): Tenant {
       typeof rawSettings.default_max_devices === 'number' && rawSettings.default_max_devices >= 1
         ? rawSettings.default_max_devices
         : 1,
+    default_max_exam_attempts:
+      typeof rawSettings.default_max_exam_attempts === 'number' &&
+      rawSettings.default_max_exam_attempts >= 1
+        ? rawSettings.default_max_exam_attempts
+        : 1,
     is_multi_teacher: Boolean(rawSettings.is_multi_teacher),
     academic_tracks: Array.isArray(rawSettings.academic_tracks)
       ? rawSettings.academic_tracks

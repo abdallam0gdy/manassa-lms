@@ -1,9 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Award,
   Ban,
   BookOpen,
   CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  Eye,
   Loader2,
   MessageCircle,
   Plus,
@@ -18,6 +22,7 @@ import {
 import { supabase } from '@/core/supabase';
 import { useTenant } from '@/core/tenant/TenantProvider';
 import type {
+  AssessmentSubmission,
   Course,
   EducationType,
   Enrollment,
@@ -40,6 +45,16 @@ import {
 import { Modal } from '@/core/components/Modal';
 import { TableSkeletonRows } from '@/core/components/Skeleton';
 import { useToast } from '@/core/components/ToastProvider';
+import { SubmissionReviewModal } from '@/modules/assessments/SubmissionReviewModal';
+
+interface StudentSubmissionItem extends AssessmentSubmission {
+  assessments: {
+    id: string;
+    title: string;
+    type: 'exam' | 'homework';
+    courses: { id: string; title: string } | null;
+  } | null;
+}
 
 function formatWhatsAppEgyptUrl(rawPhone: string): string {
   const digits = normalizeEgyptianPhone(rawPhone).replace(/\D/g, '');
@@ -61,6 +76,8 @@ export const TeacherStudentsPage: React.FC = () => {
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [grantCourseId, setGrantCourseId] = useState<string>('');
   const [overrideInput, setOverrideInput] = useState<string>('');
+  const [attemptsOverrideInput, setAttemptsOverrideInput] = useState<string>('');
+  const [reviewSubmissionId, setReviewSubmissionId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState(false);
 
   const { data: students = [], isLoading } = useQuery<Profile[]>({
@@ -184,11 +201,44 @@ export const TeacherStudentsPage: React.FC = () => {
     },
   });
 
+  const { data: studentSubmissions = [], isLoading: submissionsLoading } = useQuery<
+    StudentSubmissionItem[]
+  >({
+    queryKey: ['teacher-student-submissions', activeStudent?.id],
+    enabled: Boolean(activeStudent?.id),
+    staleTime: 0,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('assessment_submissions')
+        .select(
+          `
+          *,
+          assessments (
+            id,
+            title,
+            type,
+            courses ( id, title )
+          )
+        `
+        )
+        .eq('user_id', activeStudent!.id)
+        .eq('tenant_id', tenant.id)
+        .order('started_at', { ascending: false });
+      if (error || !data) return [];
+      return data as unknown as StudentSubmissionItem[];
+    },
+  });
+
   const openStudentDetails = (student: Profile) => {
     setSelectedStudentId(student.id);
     setOverrideInput(
       student.max_devices_override !== null && student.max_devices_override !== undefined
         ? String(student.max_devices_override)
+        : ''
+    );
+    setAttemptsOverrideInput(
+      student.max_attempts_override !== null && student.max_attempts_override !== undefined
+        ? String(student.max_attempts_override)
         : ''
     );
     setGrantCourseId('');
@@ -271,6 +321,50 @@ export const TeacherStudentsPage: React.FC = () => {
     }
 
     await saveDeviceOverrideValue(parsed);
+  };
+
+  const saveAttemptsOverrideValue = async (overrideValue: number | null) => {
+    if (!activeStudent) return;
+    setBusyAction(true);
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({ max_attempts_override: overrideValue })
+        .eq('id', activeStudent.id)
+        .eq('tenant_id', tenant.id);
+      if (error) throw error;
+
+      setAttemptsOverrideInput(overrideValue !== null ? String(overrideValue) : '');
+      toast.success(
+        overrideValue !== null
+          ? `تم تخصيص الحد الأقصى لمحاولات الامتحان لهذا الطالب إلى (${overrideValue} محاولة)`
+          : 'تم إرجاع محاولات الامتحان لهذا الطالب إلى الافتراضي (محاولة واحدة / حسب الامتحان)'
+      );
+      await queryClient.invalidateQueries({ queryKey: ['teacher-students'] });
+    } catch {
+      toast.error('تعذر تحديث حد محاولات الامتحان — تأكد من تشغيل ملف student_exam_attempts.sql');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleSaveAttemptsOverride = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeStudent) return;
+
+    const trimmed = attemptsOverrideInput.trim();
+    if (trimmed === '') {
+      await saveAttemptsOverrideValue(null);
+      return;
+    }
+
+    const parsed = Number(trimmed);
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 20) {
+      toast.error('يرجى إدخال رقم صحيح بين 1 و 20، أو اتركه فارغاً للافتراضي (1)');
+      return;
+    }
+
+    await saveAttemptsOverrideValue(parsed);
   };
 
   const handleGrantCourse = async () => {
@@ -566,6 +660,11 @@ export const TeacherStudentsPage: React.FC = () => {
                           (مخصص)
                         </span>
                       )}
+                      {st.max_attempts_override !== null && st.max_attempts_override !== undefined && (
+                        <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                          محاولات الامتحان: {st.max_attempts_override} محاولة
+                        </p>
+                      )}
                     </td>
 
                     <td className="px-5 py-4">
@@ -587,7 +686,7 @@ export const TeacherStudentsPage: React.FC = () => {
                         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-primary/[0.08] hover:bg-brand-primary text-brand-primary hover:text-white ring-1 ring-inset ring-brand-primary/20 text-xs font-extrabold transition-colors"
                       >
                         <Settings2 className="w-3.5 h-3.5" />
-                        <span>الأجهزة والكورسات</span>
+                        <span>الأجهزة والامتحانات</span>
                       </button>
                     </td>
                   </tr>
@@ -753,7 +852,62 @@ export const TeacherStudentsPage: React.FC = () => {
               )}
             </div>
 
-            {/* Section 2: Enrolled Courses & Manual Grant/Revoke */}
+            {/* Section 2: Per-Student Exam Attempts Limit Override */}
+            <div className="rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h4 className="text-sm font-extrabold flex items-center gap-2 text-zinc-900 dark:text-zinc-50">
+                    <ClipboardCheck className="w-4 h-4 text-brand-primary" />
+                    <span>
+                      الحد الأقصى لمحاولات الامتحان لهذا الطالب (
+                      {activeStudent.max_attempts_override !== null &&
+                      activeStudent.max_attempts_override !== undefined
+                        ? `${activeStudent.max_attempts_override} محاولة مخصصة`
+                        : `الافتراضي: ${tenant.settings.default_max_exam_attempts || 1} محاولة`}
+                      )
+                    </span>
+                  </h4>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+                    الوضع الافتراضي هو محاولة واحدة لكل امتحان (أو حسب إعداد الامتحان). عند تخصيص رقم هنا يُطبّق على هذا الطالب فقط وتُحفظ كل محاولاته في قاعدة البيانات.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={handleSaveAttemptsOverride}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    placeholder={String(tenant.settings.default_max_exam_attempts || 1)}
+                    value={attemptsOverrideInput}
+                    onChange={(e) => setAttemptsOverrideInput(e.target.value)}
+                    className="w-16 h-9 rounded-lg border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 px-2.5 text-xs font-extrabold tabular-nums text-center focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+                  />
+                  <button
+                    type="submit"
+                    disabled={busyAction}
+                    className="px-3.5 h-9 rounded-lg bg-brand-primary text-white text-xs font-bold hover:opacity-95 disabled:opacity-60"
+                  >
+                    حفظ
+                  </button>
+                  {activeStudent.max_attempts_override !== null &&
+                    activeStudent.max_attempts_override !== undefined && (
+                      <button
+                        type="button"
+                        disabled={busyAction}
+                        onClick={() => void saveAttemptsOverrideValue(null)}
+                        className="px-3 h-9 rounded-lg border border-zinc-200 dark:border-white/10 text-zinc-600 dark:text-zinc-300 text-xs font-bold hover:border-brand-primary"
+                      >
+                        إرجاع للافتراضي
+                      </button>
+                    )}
+                </form>
+              </div>
+            </div>
+
+            {/* Section 3: Enrolled Courses & Manual Grant/Revoke */}
             <div className="rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] p-4 sm:p-5 space-y-4">
               <h4 className="text-sm font-extrabold flex items-center gap-2 text-zinc-900 dark:text-zinc-50 tabular-nums">
                 <BookOpen className="w-4 h-4 text-brand-primary" />
@@ -828,9 +982,92 @@ export const TeacherStudentsPage: React.FC = () => {
                 </div>
               )}
             </div>
+
+            {/* Section 4: Student Saved Exam & Homework Solutions History */}
+            <div className="rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-extrabold flex items-center gap-2 text-zinc-900 dark:text-zinc-50 tabular-nums">
+                  <Award className="w-4 h-4 text-brand-primary" />
+                  <span>سجل امتحانات وحلول الطالب المحفوظة ({studentSubmissions.length})</span>
+                </h4>
+              </div>
+
+              {submissionsLoading ? (
+                <p className="text-xs text-zinc-400">جاري تحميل سجل الامتحانات...</p>
+              ) : studentSubmissions.length === 0 ? (
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 py-2">
+                  لم يؤدِّ الطالب أي امتحان أو واجب حتى الآن.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {studentSubmissions.map((sub) => (
+                    <div
+                      key={sub.id}
+                      className="rounded-xl bg-zinc-50/70 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-white/[0.08] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-xs sm:text-sm font-extrabold text-zinc-900 dark:text-zinc-50 truncate">
+                            {sub.assessments?.title || 'امتحان / واجب'}
+                          </p>
+                          <span className="px-2 py-0.5 rounded-full bg-zinc-200/70 dark:bg-white/[0.08] text-[10px] font-bold text-zinc-700 dark:text-zinc-300">
+                            {sub.assessments?.type === 'homework' ? 'واجب' : 'امتحان'}
+                          </span>
+                          {sub.status === 'graded' ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-[10px] font-extrabold">
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>تم التصحيح</span>
+                            </span>
+                          ) : sub.status === 'pending_review' ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/20 text-[10px] font-extrabold">
+                              <Clock className="w-3 h-3" />
+                              <span>بانتظار تصحيح المقالي</span>
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-300 text-[10px] font-extrabold">
+                              قيد الحل
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 tabular-nums">
+                          {sub.assessments?.courses?.title ? `${sub.assessments.courses.title} • ` : ''}
+                          {sub.submitted_at
+                            ? `سُلِّم: ${formatArabicDate(sub.submitted_at, true)}`
+                            : `بدأ: ${formatArabicDate(sub.started_at, true)}`}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                        <div className="text-left tabular-nums">
+                          <p className="text-xs sm:text-sm font-extrabold text-zinc-900 dark:text-zinc-50">
+                            {sub.total_score} / {sub.max_possible_score}
+                          </p>
+                          <p className="text-[11px] font-bold text-brand-primary">
+                            {sub.percentage}%
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setReviewSubmissionId(sub.id)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-brand-primary/10 hover:bg-brand-primary text-brand-primary hover:text-white ring-1 ring-inset ring-brand-primary/20 text-xs font-extrabold transition-colors"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>عرض الحل</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </Modal>
+
+      <SubmissionReviewModal
+        submissionId={reviewSubmissionId}
+        onClose={() => setReviewSubmissionId(null)}
+      />
     </div>
   );
 };

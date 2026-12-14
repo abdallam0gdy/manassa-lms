@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   academic_track text,
   study_mode text CHECK (study_mode IS NULL OR study_mode IN ('online', 'center')),
   max_devices_override integer CHECK (max_devices_override IS NULL OR max_devices_override >= 1),
+  max_attempts_override integer CHECK (max_attempts_override IS NULL OR max_attempts_override >= 1),
   active_session_id uuid,
   is_banned boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -1592,6 +1593,8 @@ AS $$
 DECLARE
   v_user_id uuid;
   v_tenant_id uuid;
+  v_profile_max_attempts integer;
+  v_effective_max_attempts integer;
   v_assessment public.assessments%ROWTYPE;
   v_submission public.assessment_submissions%ROWTYPE;
   v_attempts_count integer;
@@ -1613,7 +1616,10 @@ BEGIN
   END IF;
 
   -- Serialize concurrent start requests by the same student so max_attempts cannot be bypassed
-  PERFORM 1 FROM public.profiles WHERE id = v_user_id FOR UPDATE;
+  SELECT max_attempts_override INTO v_profile_max_attempts
+  FROM public.profiles
+  WHERE id = v_user_id
+  FOR UPDATE;
 
   SELECT * INTO v_assessment
   FROM public.assessments
@@ -1634,6 +1640,9 @@ BEGIN
       RETURN jsonb_build_object('success', false, 'code', 'NOT_ENROLLED', 'message', 'يجب الاشتراك في الكورس أولاً لدخول الاختبار');
     END IF;
   END IF;
+
+  -- Resolve effective max attempts: per-student override -> assessment setting -> default 1
+  v_effective_max_attempts := GREATEST(1, COALESCE(v_profile_max_attempts, v_assessment.max_attempts, 1));
 
   SELECT COUNT(*), COALESCE(SUM(points), 0)
   INTO v_question_count, v_max_score
@@ -1689,14 +1698,14 @@ BEGIN
       AND user_id = v_user_id
       AND tenant_id = v_tenant_id;
 
-    IF v_attempts_count >= v_assessment.max_attempts THEN
+    IF v_attempts_count >= v_effective_max_attempts THEN
       RETURN jsonb_build_object(
         'success', false,
         'code', 'MAX_ATTEMPTS_REACHED',
         'course_id', v_assessment.course_id,
         'attempts_used', v_attempts_count,
-        'max_attempts', v_assessment.max_attempts,
-        'message', format('لقد استنفدت جميع المحاولات المتاحة لهذا الاختبار (%s من %s محاولة)', v_attempts_count, v_assessment.max_attempts)
+        'max_attempts', v_effective_max_attempts,
+        'message', format('لقد استنفدت جميع المحاولات المتاحة لهذا الاختبار (%s من %s محاولة)', v_attempts_count, v_effective_max_attempts)
       );
     END IF;
 
@@ -1776,7 +1785,7 @@ BEGIN
       'title', v_assessment.title,
       'description', v_assessment.description,
       'duration_minutes', v_assessment.duration_minutes,
-      'max_attempts', v_assessment.max_attempts,
+      'max_attempts', v_effective_max_attempts,
       'show_correct_answers', v_assessment.show_correct_answers
     ),
     'questions', v_questions

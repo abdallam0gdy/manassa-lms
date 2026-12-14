@@ -2,10 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Award,
   CheckCircle2,
   ClipboardCheck,
   Clock,
   Edit3,
+  Eye,
   FileCheck2,
   HelpCircle,
   Loader2,
@@ -21,6 +23,7 @@ import { useTenant } from '@/core/tenant/TenantProvider';
 import { useAuth } from '@/core/security/AuthProvider';
 import type {
   Assessment,
+  AssessmentSubmission,
   AssessmentType,
   Course,
   Lesson,
@@ -28,6 +31,7 @@ import type {
   Question,
   QuestionOption,
   QuestionType,
+  SubmissionStatus,
 } from '@/core/types/database';
 import { formatArabicDate } from '@/core/utils/egyptianAcademic';
 import { Modal } from '@/core/components/Modal';
@@ -35,6 +39,21 @@ import { SkeletonBlock } from '@/core/components/Skeleton';
 import { CompressedImageUploader } from '@/core/components/CompressedImageUploader';
 import { ImageLightbox } from '@/core/components/ImageLightbox';
 import { useToast } from '@/core/components/ToastProvider';
+import { SubmissionReviewModal } from '@/modules/assessments/SubmissionReviewModal';
+
+interface TeacherSubmissionRow extends AssessmentSubmission {
+  profiles: {
+    id: string;
+    full_name: string;
+    phone: string;
+  } | null;
+  assessments: {
+    id: string;
+    title: string;
+    type: AssessmentType;
+    courses: { id: string; title: string } | null;
+  } | null;
+}
 
 interface AssessmentFormState {
   id?: string;
@@ -78,7 +97,9 @@ export const TeacherAssessmentsPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const activeTab = searchParams.get('tab') === 'grading' ? 'grading' : 'builder';
+  const rawTab = searchParams.get('tab');
+  const activeTab: 'builder' | 'grading' | 'submissions' =
+    rawTab === 'grading' ? 'grading' : rawTab === 'submissions' ? 'submissions' : 'builder';
 
   const [filterCourseId, setFilterCourseId] = useState<string>('all');
   const [selectedAssessmentId, setSelectedAssessmentId] = useState<string | null>(null);
@@ -98,6 +119,12 @@ export const TeacherAssessmentsPage: React.FC = () => {
   const [gradingSearch, setGradingSearch] = useState('');
   const [gradingAssessmentFilter, setGradingAssessmentFilter] = useState('all');
   const [zoomImage, setZoomImage] = useState<string | null>(null);
+
+  // All Student Submissions Tab Filters & Review Modal
+  const [submissionsSearch, setSubmissionsSearch] = useState('');
+  const [submissionsAssessmentFilter, setSubmissionsAssessmentFilter] = useState('all');
+  const [submissionsStatusFilter, setSubmissionsStatusFilter] = useState<'all' | SubmissionStatus>('all');
+  const [reviewSubmissionId, setReviewSubmissionId] = useState<string | null>(null);
 
   const { data: courses = [] } = useQuery<Course[]>({
     queryKey: ['teacher-courses', tenant.id],
@@ -219,6 +246,58 @@ export const TeacherAssessmentsPage: React.FC = () => {
     });
   }, [pendingEssays, gradingSearch, gradingAssessmentFilter]);
 
+  const {
+    data: allSubmissions = [],
+    isLoading: submissionsLoading,
+    isFetching: submissionsFetching,
+    refetch: refetchSubmissions,
+  } = useQuery<TeacherSubmissionRow[]>({
+    queryKey: ['teacher-all-submissions', tenant.id],
+    enabled: activeTab === 'submissions',
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('assessment_submissions')
+        .select(
+          `
+          *,
+          profiles:user_id ( id, full_name, phone ),
+          assessments (
+            id,
+            title,
+            type,
+            courses ( id, title )
+          )
+        `
+        )
+        .eq('tenant_id', tenant.id)
+        .order('started_at', { ascending: false })
+        .limit(500);
+      if (error || !data) return [];
+      return data as unknown as TeacherSubmissionRow[];
+    },
+  });
+
+  const filteredSubmissions = useMemo(() => {
+    const term = submissionsSearch.trim().toLowerCase();
+    return allSubmissions.filter((sub) => {
+      if (submissionsAssessmentFilter !== 'all' && sub.assessment_id !== submissionsAssessmentFilter) {
+        return false;
+      }
+      if (submissionsStatusFilter !== 'all' && sub.status !== submissionsStatusFilter) {
+        return false;
+      }
+      if (!term) return true;
+      return (
+        (sub.profiles?.full_name || '').toLowerCase().includes(term) ||
+        (sub.profiles?.phone || '').includes(term) ||
+        (sub.assessments?.title || '').toLowerCase().includes(term) ||
+        (sub.assessments?.courses?.title || '').toLowerCase().includes(term)
+      );
+    });
+  }, [allSubmissions, submissionsSearch, submissionsAssessmentFilter, submissionsStatusFilter]);
+
   const openNewAssessmentModal = () => {
     if (courses.length === 0) {
       toast.error('يرجى إنشاء كورس أولاً قبل إضافة امتحان أو واجب');
@@ -232,7 +311,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
       title: '',
       description: '',
       duration_minutes: '20',
-      max_attempts: 1,
+      max_attempts: tenant.settings.default_max_exam_attempts || 1,
       show_correct_answers: true,
       order_index: assessments.length + 1,
     });
@@ -579,6 +658,18 @@ export const TeacherAssessmentsPage: React.FC = () => {
               </span>
             )}
           </button>
+          <button
+            type="button"
+            onClick={() => setSearchParams({ tab: 'submissions' })}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all ${
+              activeTab === 'submissions'
+                ? 'bg-white dark:bg-[#18181b] text-brand-primary shadow-sm ring-1 ring-black/5 dark:ring-white/10'
+                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+            }`}
+          >
+            <Award className="w-4 h-4" />
+            <span>نتائج وحلول الطلاب</span>
+          </button>
         </div>
       </div>
 
@@ -872,6 +963,161 @@ export const TeacherAssessmentsPage: React.FC = () => {
                   </div>
                 );
               })}
+            </div>
+          )}
+        </div>
+      ) : activeTab === 'submissions' ? (
+        /* TAB 3: All Student Exam & Homework Saved Solutions */
+        <div className="space-y-5">
+          <div className="surface-card rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 flex-1">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="w-4 h-4 text-zinc-400 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="ابحث باسم الطالب أو رقم هاتفه أو الاختبار..."
+                  value={submissionsSearch}
+                  onChange={(e) => setSubmissionsSearch(e.target.value)}
+                  className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 pr-10 pl-3 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+                />
+              </div>
+
+              <select
+                value={submissionsAssessmentFilter}
+                onChange={(e) => setSubmissionsAssessmentFilter(e.target.value)}
+                className="h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 px-3 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+              >
+                <option value="all">كل الاختبارات ({allSubmissions.length})</option>
+                {assessments.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.title}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={submissionsStatusFilter}
+                onChange={(e) =>
+                  setSubmissionsStatusFilter(e.target.value as 'all' | SubmissionStatus)
+                }
+                className="h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 px-3 text-xs sm:text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+              >
+                <option value="all">كل الحالات</option>
+                <option value="graded">تم التصحيح</option>
+                <option value="pending_review">بانتظار التصحيح المقالي</option>
+                <option value="in_progress">قيد الحل</option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void refetchSubmissions()}
+              disabled={submissionsFetching}
+              className="inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-full border border-zinc-200 dark:border-white/10 text-xs font-bold hover:border-brand-primary transition-colors shrink-0"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${submissionsFetching ? 'animate-spin' : ''}`} />
+              <span>تحديث</span>
+            </button>
+          </div>
+
+          {submissionsLoading ? (
+            <div className="space-y-3">
+              <SkeletonBlock className="h-20 rounded-2xl" />
+              <SkeletonBlock className="h-20 rounded-2xl" />
+              <SkeletonBlock className="h-20 rounded-2xl" />
+            </div>
+          ) : filteredSubmissions.length === 0 ? (
+            <div className="surface-card rounded-3xl p-12 text-center space-y-3">
+              <div className="w-14 h-14 rounded-2xl bg-zinc-100 dark:bg-white/[0.06] text-zinc-400 flex items-center justify-center mx-auto">
+                <Award className="w-7 h-7" />
+              </div>
+              <p className="font-extrabold text-zinc-900 dark:text-zinc-100">
+                لا توجد محاولات مسجلة مطابقة للبحث حالياً
+              </p>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                بمجرد تسليم أي طالب لامتحان أو واجب سيظهر هنا تلقائياً مع كامل إجاباته المحفوظة.
+              </p>
+            </div>
+          ) : (
+            <div className="surface-card rounded-2xl overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-sm">
+                  <thead className="bg-zinc-50/80 dark:bg-zinc-900/70 text-xs font-extrabold text-zinc-500 dark:text-zinc-400 border-b border-zinc-200/80 dark:border-white/[0.08]">
+                    <tr>
+                      <th className="px-5 py-4">الطالب</th>
+                      <th className="px-5 py-4">الاختبار / الكورس</th>
+                      <th className="px-5 py-4">الحالة</th>
+                      <th className="px-5 py-4">الدرجة والنسبة</th>
+                      <th className="px-5 py-4">وقت التسليم</th>
+                      <th className="px-5 py-4">مراجعة الحل</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
+                    {filteredSubmissions.map((sub) => (
+                      <tr
+                        key={sub.id}
+                        className="hover:bg-zinc-50/70 dark:hover:bg-white/[0.02] transition-colors"
+                      >
+                        <td className="px-5 py-4">
+                          <p className="font-extrabold text-zinc-900 dark:text-zinc-50">
+                            {sub.profiles?.full_name || 'طالب'}
+                          </p>
+                          <p className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 mt-0.5 tabular-nums">
+                            {sub.profiles?.phone || '—'}
+                          </p>
+                        </td>
+                        <td className="px-5 py-4">
+                          <p className="font-bold text-zinc-900 dark:text-zinc-100">
+                            {sub.assessments?.title || 'امتحان'}
+                          </p>
+                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            {sub.assessments?.courses?.title || '—'} •{' '}
+                            {sub.assessments?.type === 'homework' ? 'واجب' : 'امتحان'}
+                          </p>
+                        </td>
+                        <td className="px-5 py-4">
+                          {sub.status === 'graded' ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-xs font-extrabold">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>تم التصحيح</span>
+                            </span>
+                          ) : sub.status === 'pending_review' ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/20 text-xs font-extrabold">
+                              <Clock className="w-3.5 h-3.5" />
+                              <span>بانتظار المقالي</span>
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-700 dark:text-sky-300 text-xs font-extrabold">
+                              قيد الحل
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-5 py-4 tabular-nums">
+                          <p className="font-extrabold text-zinc-900 dark:text-zinc-50">
+                            {sub.total_score} / {sub.max_possible_score}
+                          </p>
+                          <p className="text-xs font-bold text-brand-primary">{sub.percentage}%</p>
+                        </td>
+                        <td className="px-5 py-4 text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
+                          {sub.submitted_at
+                            ? formatArabicDate(sub.submitted_at, true)
+                            : formatArabicDate(sub.started_at, true)}
+                        </td>
+                        <td className="px-5 py-4">
+                          <button
+                            type="button"
+                            onClick={() => setReviewSubmissionId(sub.id)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-primary/[0.08] hover:bg-brand-primary text-brand-primary hover:text-white ring-1 ring-inset ring-brand-primary/20 text-xs font-extrabold transition-colors"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>عرض الإجابات</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>
@@ -1520,6 +1766,11 @@ export const TeacherAssessmentsPage: React.FC = () => {
         imageUrl={zoomImage}
         alt="تكبير الصورة"
         onClose={() => setZoomImage(null)}
+      />
+
+      <SubmissionReviewModal
+        submissionId={reviewSubmissionId}
+        onClose={() => setReviewSubmissionId(null)}
       />
     </div>
   );
