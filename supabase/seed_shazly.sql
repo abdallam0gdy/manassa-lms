@@ -1,6 +1,7 @@
 -- =============================================================================
 -- Manassa LMS - Isolated Tenant Seed: Mr. El-Shazly (`slug: 'shazly'`)
--- Idempotent standalone SQL script (safe to run repeatedly without side effects)
+-- Brand Identity: THE COMPASS IN ENGLISH
+-- Idempotent standalone SQL script (safe to run repeatedly to refresh branding)
 -- =============================================================================
 
 INSERT INTO public.tenants (
@@ -18,25 +19,25 @@ INSERT INTO public.tenants (
 ) VALUES (
   'shazly',
   NULL,
-  'منصة مستر الشاذلي',
+  'THE COMPASS IN ENGLISH - مستر الشاذلي',
   NULL,
-  '#2563eb',
-  '#0f172a',
+  '#C2A673',
+  '#DCC496',
   'shazly',
   '{
     "teacher_name": "مستر الشاذلي",
-    "teacher_title": "أستاذ اللغة الإنجليزية للثانوية العامة والبكالوريا المصرية",
+    "teacher_title": "بوصلتك للدرجة النهائية في الإنجليزية",
     "teacher_photo_url": "",
-    "headline": "أتقن اللغة الإنجليزية بأسلوب عصري.. واضمن الدرجة النهائية",
-    "bio": "شرح منهجي شامل لقواعد اللغة الإنجليزية والمفردات والمهارات اللغوية للثانوية العامة، مع تدريبات مكثفة على نظام البابل شيت والأسئلة المقالية ومتابعة دورية لمستوى كل طالب.",
+    "headline": "لا تبحث عن الطريق.. اجعل البوصلة تقودك للدرجة النهائية",
+    "bio": "مع مستر الشاذلي، تتحول اللغة الإنجليزية من مادة حفظٍ مشتتة إلى خريطة ذهنية دقيقة الإحداثيات — فهم عميق للقواعد، تدريب منهجي على التقييم الحديث، ومسار واضح نحو الـ 50/50.",
     "whatsapp_number": "201000000000",
     "facebook_url": "",
     "youtube_url": "",
     "highlights": [
-      "شرح مبسط ومفصل لجميع وحدات القواعد والمفردات للنظام الجديد",
-      "تدريبات شاملة على مهارات القراءة والترجمة وكتابة المقال",
-      "امتحانات إلكترونية دورية بتصحيح فوري وتصحيح مقالي دقيق",
-      "مذكرات PDF منظمة ومراجعات نهائية شاملة على كل وحدة"
+      "خرائط القواعد المنطقية بدل الحفظ الصمّ ومخططات بصرية مركّزة",
+      "تصحيح مسار فوري بالاختبارات الدورية وتصحيح مقالي بملاحظات المعلم",
+      "إتقان مهارات القطعة والترجمة وكتابة المقال وفق أحدث مواصفات الوزارة",
+      "مشاهدة محمية بعلامة مائية ذكية ومذكرات PDF منظمة لكل وحدة"
     ]
   }'::jsonb,
   '{
@@ -59,7 +60,15 @@ INSERT INTO public.tenants (
   }'::jsonb,
   true
 )
-ON CONFLICT (slug) DO NOTHING;
+ON CONFLICT (slug) DO UPDATE SET
+  brand_name = EXCLUDED.brand_name,
+  primary_color = EXCLUDED.primary_color,
+  secondary_color = EXCLUDED.secondary_color,
+  theme_key = EXCLUDED.theme_key,
+  hero_config = EXCLUDED.hero_config,
+  settings = EXCLUDED.settings,
+  features = EXCLUDED.features,
+  is_active = EXCLUDED.is_active;
 
 -- =============================================================================
 -- Promote Mr. El-Shazly's Account to `teacher` After Registration
@@ -73,4 +82,3 @@ ON CONFLICT (slug) DO NOTHING;
 -- WHERE phone = '010XXXXXXXX'
 --   AND tenant_id = (SELECT id FROM public.tenants WHERE slug = 'shazly');
 -- =============================================================================
-

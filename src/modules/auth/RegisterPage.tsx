@@ -17,6 +17,7 @@ import {
 import { useAuth } from '@/core/security/AuthProvider';
 import { useTenant } from '@/core/tenant/TenantProvider';
 import { LazyThemeShell } from '@/core/tenant/ThemeRegistry';
+import { CompassLogoSVG } from '@/themes/shazly/components/CompassLogoSVG';
 import type { EducationType, GradeLevel, StudyMode } from '@/core/types/database';
 import {
   EDUCATION_TYPE_OPTIONS,
@@ -175,6 +176,10 @@ export const RegisterPage: React.FC = () => {
                     alt={tenant.brand_name}
                     className="w-11 h-11 rounded-xl object-cover border border-white/15"
                   />
+                ) : tenant.theme_key === 'shazly' ? (
+                  <div className="w-14 h-14 shrink-0 flex items-center justify-center">
+                    <CompassLogoSVG className="w-full h-auto" inkColor="#F5F2EB" />
+                  </div>
                 ) : (
                   <div className="w-11 h-11 rounded-xl bg-brand-primary text-white flex items-center justify-center shadow-lg shadow-brand-primary/30">
                     <GraduationCap className="w-6 h-6" />
@@ -222,8 +227,16 @@ export const RegisterPage: React.FC = () => {
           {/* Registration Form Panel */}
           <div className="lg:col-span-8 p-6 sm:p-10 bg-white dark:bg-[#111114]">
             <div className="mb-7">
-              <div className="lg:hidden w-12 h-12 rounded-2xl bg-brand-primary/10 text-brand-primary ring-1 ring-inset ring-brand-primary/20 flex items-center justify-center mb-4">
-                <UserPlus className="w-6 h-6" />
+              <div className="lg:hidden mb-4">
+                {tenant.theme_key === 'shazly' && !tenant.logo_url ? (
+                  <div className="w-14 h-14">
+                    <CompassLogoSVG className="w-full h-auto" />
+                  </div>
+                ) : (
+                  <div className="w-12 h-12 rounded-2xl bg-brand-primary/10 text-brand-primary ring-1 ring-inset ring-brand-primary/20 flex items-center justify-center">
+                    <UserPlus className="w-6 h-6" />
+                  </div>
+                )}
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50">
                 إنشاء حساب طالب جديد

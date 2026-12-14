@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 type ColorMode = 'light' | 'dark';
 
@@ -7,22 +7,33 @@ interface ColorModeContextValue {
   isDark: boolean;
   toggleMode: () => void;
   setMode: (mode: ColorMode) => void;
+  applyDefaultModeIfUnset: (defaultMode: ColorMode) => void;
 }
 
 const STORAGE_KEY = 'manassa_color_mode';
 
 const ColorModeContext = createContext<ColorModeContextValue | null>(null);
 
+function getSavedColorMode(): ColorMode | null {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // Ignore storage access errors
+  }
+  return null;
+}
+
 export const ColorModeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [mode, setModeState] = useState<ColorMode>(() => {
+    const saved = getSavedColorMode();
+    if (saved) return saved;
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved === 'dark' || saved === 'light') return saved;
       if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
         return 'dark';
       }
     } catch {
-      // Ignore storage access errors
+      // Ignore matchMedia errors
     }
     return 'light';
   });
@@ -34,18 +45,42 @@ export const ColorModeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } else {
       root.classList.remove('dark');
     }
+  }, [mode]);
+
+  const persistPreference = useCallback((next: ColorMode) => {
     try {
-      localStorage.setItem(STORAGE_KEY, mode);
+      localStorage.setItem(STORAGE_KEY, next);
     } catch {
       // Ignore storage access errors
     }
-  }, [mode]);
+  }, []);
 
-  const setMode = (next: ColorMode) => setModeState(next);
-  const toggleMode = () => setModeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  const setMode = useCallback(
+    (next: ColorMode) => {
+      persistPreference(next);
+      setModeState(next);
+    },
+    [persistPreference]
+  );
+
+  const toggleMode = useCallback(() => {
+    setModeState((prev) => {
+      const next: ColorMode = prev === 'dark' ? 'light' : 'dark';
+      persistPreference(next);
+      return next;
+    });
+  }, [persistPreference]);
+
+  const applyDefaultModeIfUnset = useCallback((defaultMode: ColorMode) => {
+    if (getSavedColorMode() === null) {
+      setModeState(defaultMode);
+    }
+  }, []);
 
   return (
-    <ColorModeContext.Provider value={{ mode, isDark: mode === 'dark', toggleMode, setMode }}>
+    <ColorModeContext.Provider
+      value={{ mode, isDark: mode === 'dark', toggleMode, setMode, applyDefaultModeIfUnset }}
+    >
       {children}
     </ColorModeContext.Provider>
   );

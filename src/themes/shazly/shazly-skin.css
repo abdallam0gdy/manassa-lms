@@ -1,0 +1,326 @@
+/* ============================================================================
+ * THE COMPASS IN ENGLISH (shazly) — Scoped Luxury Charcoal & Gold Skin
+ * Strictly scoped under html[data-theme-skin="shazly"] so default & other
+ * tenants remain 100% isolated and unaffected.
+ * ============================================================================ */
+
+html[data-theme-skin="shazly"] {
+  /* Light Mode — Warm Academic Ivory Canvas */
+  --bg-canvas: #FAF8F4;
+  --bg-base: #FAF8F4;
+  --bg-elevated: #FFFFFF;
+  --bg-elevated-hover: #FDFBF7;
+  --bg-glass: rgba(255, 255, 255, 0.84);
+  --border-subtle: rgba(194, 166, 115, 0.34);
+  --border-strong: rgba(194, 166, 115, 0.65);
+  --text-primary: #121215;
+  --text-secondary: #524F48;
+  --text-muted: #847F74;
+  --gold: #C2A673;
+  --gold-glow: #9C7D46;
+  --gold-line: rgba(194, 166, 115, 0.34);
+  --gold-line-strong: rgba(194, 166, 115, 0.65);
+  --gold-soft-bg: rgba(194, 166, 115, 0.12);
+  --logo-ink: #121215;
+  --card-shadow: 0 24px 54px -20px rgba(18, 18, 21, 0.1);
+  --shadow-card: var(--card-shadow);
+  --meridian-opacity: 0.075;
+  --hero-dial-opacity: 0.48;
+  --color-primary: #C2A673;
+  --color-primary-rgb: 194 166 115;
+  --color-secondary: #9C7D46;
+  --color-secondary-rgb: 156 125 70;
+}
+
+html.dark[data-theme-skin="shazly"] {
+  /* Dark Mode — Deep Charcoal Canvas & Refined Gold */
+  --bg-canvas: #0B0B0D;
+  --bg-base: #0B0B0D;
+  --bg-elevated: #141418;
+  --bg-elevated-hover: #1A1A20;
+  --bg-glass: rgba(20, 20, 24, 0.78);
+  --border-subtle: rgba(194, 166, 115, 0.22);
+  --border-strong: rgba(194, 166, 115, 0.45);
+  --text-primary: #F5F2EB;
+  --text-secondary: #A6A196;
+  --text-muted: #706C64;
+  --gold: #C2A673;
+  --gold-glow: #DCC496;
+  --gold-line: rgba(194, 166, 115, 0.22);
+  --gold-line-strong: rgba(194, 166, 115, 0.45);
+  --gold-soft-bg: rgba(194, 166, 115, 0.08);
+  --logo-ink: #F5F2EB;
+  --card-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.7);
+  --shadow-card: var(--card-shadow);
+  --meridian-opacity: 0.055;
+  --hero-dial-opacity: 0.42;
+  --color-primary: #C2A673;
+  --color-primary-rgb: 194 166 115;
+  --color-secondary: #DCC496;
+  --color-secondary-rgb: 220 196 150;
+}
+
+html[data-theme-skin="shazly"] body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  overflow-x: hidden;
+  transition: background-color 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme-skin="shazly"] ::selection {
+  background-color: rgba(194, 166, 115, 0.3);
+  color: var(--text-primary);
+}
+
+/* Custom Gold Scrollbar */
+html[data-theme-skin="shazly"] ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+html[data-theme-skin="shazly"] ::-webkit-scrollbar-track {
+  background: var(--bg-canvas);
+}
+
+html[data-theme-skin="shazly"] ::-webkit-scrollbar-thumb {
+  background: rgba(194, 166, 115, 0.35);
+  border-radius: 9999px;
+}
+
+html[data-theme-skin="shazly"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(194, 166, 115, 0.65);
+}
+
+/* Semantic Brand Text Helpers */
+html[data-theme-skin="shazly"] .text-main {
+  color: var(--text-primary);
+}
+
+html[data-theme-skin="shazly"] .text-sub {
+  color: var(--text-secondary);
+}
+
+html[data-theme-skin="shazly"] .text-dim {
+  color: var(--text-muted);
+}
+
+/* Topographic Meridian Backdrop */
+html[data-theme-skin="shazly"] .meridian-bg {
+  opacity: var(--meridian-opacity);
+  transition: opacity 0.45s ease;
+}
+
+/* Hero Compass Dial Opacity */
+html[data-theme-skin="shazly"] #hero-compass-backdrop {
+  opacity: var(--hero-dial-opacity);
+  transition: opacity 0.45s ease;
+}
+
+/* Glassmorphic & Elevated Luxury Surfaces */
+html[data-theme-skin="shazly"] .surface-glass {
+  background-color: var(--bg-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--gold-line);
+  transition: background-color 0.4s ease, border-color 0.35s ease;
+}
+
+html[data-theme-skin="shazly"] .surface-card {
+  background-color: var(--bg-elevated) !important;
+  border: 1px solid var(--gold-line) !important;
+  box-shadow: var(--card-shadow) !important;
+  transition: background-color 0.4s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+html[data-theme-skin="shazly"] .surface-card:hover {
+  border-color: var(--gold-line-strong) !important;
+}
+
+/* Global canvas & surface mapping across ALL shazly pages (Auth, Student, Teacher, Viewer, Exam) */
+@media screen {
+  html[data-theme-skin="shazly"] .bg-\[\#fafafa\],
+  html[data-theme-skin="shazly"] .bg-slate-50 {
+    background-color: var(--bg-canvas) !important;
+  }
+
+  html.dark[data-theme-skin="shazly"] .dark\:bg-\[\#09090b\],
+  html.dark[data-theme-skin="shazly"] .dark\:bg-slate-950 {
+    background-color: var(--bg-canvas) !important;
+  }
+
+  html.dark[data-theme-skin="shazly"] .dark\:bg-\[\#111114\],
+  html.dark[data-theme-skin="shazly"] .dark\:bg-\[\#18181b\] {
+    background-color: var(--bg-elevated) !important;
+  }
+
+  html.dark[data-theme-skin="shazly"] .dark\:bg-\[\#09090b\]\/80,
+  html.dark[data-theme-skin="shazly"] .dark\:bg-\[\#111114\]\/80,
+  html.dark[data-theme-skin="shazly"] .dark\:bg-\[\#09090b\]\/90,
+  html.dark[data-theme-skin="shazly"] .dark\:bg-zinc-950\/80 {
+    background-color: var(--bg-glass) !important;
+  }
+
+  html[data-theme-skin="shazly"] .bg-white\/80 {
+    background-color: var(--bg-glass) !important;
+  }
+
+  html[data-theme-skin="shazly"] .bg-dot-grid {
+    background-image: radial-gradient(rgba(194, 166, 115, 0.14) 1px, transparent 1px);
+  }
+
+  html.dark[data-theme-skin="shazly"] .bg-dot-grid {
+    background-image: radial-gradient(rgba(194, 166, 115, 0.085) 1px, transparent 1px);
+  }
+
+  html[data-theme-skin="shazly"] aside,
+  html[data-theme-skin="shazly"] header {
+    border-color: var(--gold-line);
+  }
+
+  html.dark[data-theme-skin="shazly"] .dark\:border-white\/\[0\.08\],
+  html.dark[data-theme-skin="shazly"] .dark\:border-white\/\[0\.06\],
+  html.dark[data-theme-skin="shazly"] .dark\:border-white\/10 {
+    border-color: var(--gold-line) !important;
+  }
+
+  html:not(.dark)[data-theme-skin="shazly"] .border-zinc-200\/80,
+  html:not(.dark)[data-theme-skin="shazly"] .border-zinc-100 {
+    border-color: var(--gold-line) !important;
+  }
+}
+
+/* Intro Curtain Overlay */
+html[data-theme-skin="shazly"] #intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background-color: var(--bg-canvas);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  will-change: clip-path, opacity;
+  transition: background-color 0.4s ease;
+}
+
+/* Gold Gradient Accent Text */
+html[data-theme-skin="shazly"] .gold-gradient-text {
+  background: linear-gradient(125deg, #9E814F 0%, #C2A673 50%, #866B3D 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+html.dark[data-theme-skin="shazly"] .gold-gradient-text {
+  background: linear-gradient(125deg, #E6D1A7 0%, #C2A673 48%, #A58957 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Brand Primary & Outline Gold Buttons */
+html[data-theme-skin="shazly"] .btn-gold {
+  background: linear-gradient(135deg, #C2A673 0%, #D6BC8B 50%, #B3945E 100%);
+  color: #0B0B0D;
+  font-weight: 800;
+  position: relative;
+  overflow: hidden;
+  will-change: transform;
+  box-shadow: 0 10px 30px -10px rgba(194, 166, 115, 0.55);
+  transition: box-shadow 0.35s ease, filter 0.35s ease;
+}
+
+html[data-theme-skin="shazly"] .btn-gold:hover {
+  box-shadow: 0 16px 36px -8px rgba(220, 196, 150, 0.65);
+  filter: brightness(1.06);
+}
+
+html[data-theme-skin="shazly"] .btn-outline-gold {
+  background-color: transparent;
+  border: 1px solid var(--gold-line-strong);
+  color: var(--text-primary);
+  font-weight: 700;
+  will-change: transform;
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+}
+
+html[data-theme-skin="shazly"] .btn-outline-gold:hover {
+  background-color: var(--gold-soft-bg);
+  border-color: var(--gold-glow);
+}
+
+/* Subtle Gold Hairline Corner Framing (4 corner spans) */
+html[data-theme-skin="shazly"] .corner-bracket {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: var(--gold);
+  pointer-events: none;
+  opacity: 0.75;
+}
+
+html[data-theme-skin="shazly"] .corner-tl {
+  top: -1px;
+  left: -1px;
+  border-top: 2px solid;
+  border-left: 2px solid;
+  border-top-left-radius: 6px;
+}
+
+html[data-theme-skin="shazly"] .corner-tr {
+  top: -1px;
+  right: -1px;
+  border-top: 2px solid;
+  border-right: 2px solid;
+  border-top-right-radius: 6px;
+}
+
+html[data-theme-skin="shazly"] .corner-bl {
+  bottom: -1px;
+  left: -1px;
+  border-bottom: 2px solid;
+  border-left: 2px solid;
+  border-bottom-left-radius: 6px;
+}
+
+html[data-theme-skin="shazly"] .corner-br {
+  bottom: -1px;
+  right: -1px;
+  border-bottom: 2px solid;
+  border-right: 2px solid;
+  border-bottom-right-radius: 6px;
+}
+
+/* Course Card Lift & Rotating Compass Watermark */
+html[data-theme-skin="shazly"] .course-card {
+  will-change: transform;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.35s ease,
+    box-shadow 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme-skin="shazly"] .course-card:hover {
+  transform: translateY(-8px);
+  border-color: var(--gold) !important;
+  box-shadow: 0 28px 60px -20px rgba(194, 166, 115, 0.28) !important;
+}
+
+html[data-theme-skin="shazly"] .card-compass-watermark {
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+  will-change: transform, opacity;
+}
+
+html[data-theme-skin="shazly"] .course-card:hover .card-compass-watermark {
+  transform: rotate(35deg) scale(1.06);
+  opacity: 0.14;
+}
+
+/* Ensure contrast on brand-primary filled buttons/badges inside shazly theme */
+html[data-theme-skin="shazly"] .bg-brand-primary.text-white {
+  color: #0B0B0D;
+}
+
+html[data-theme-skin="shazly"] .bg-brand-primary.text-white:hover {
+  filter: brightness(1.06);
+}

@@ -61,6 +61,7 @@ function normalizeTenantRecord(raw: Record<string, unknown>): Tenant {
 
 function applyTenantBranding(tenant: Tenant): void {
   const root = document.documentElement;
+  root.setAttribute('data-theme-skin', tenant.theme_key || 'default');
   root.style.setProperty('--color-primary', tenant.primary_color);
   root.style.setProperty('--color-primary-rgb', hexToRgbChannels(tenant.primary_color, '2 132 199'));
   root.style.setProperty('--color-secondary', tenant.secondary_color);
@@ -130,7 +131,7 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const location = useLocation();
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const { isDark, toggleMode } = useColorMode();
+  const { isDark, toggleMode, applyDefaultModeIfUnset } = useColorMode();
   const lastFetchedUrlSlugRef = useRef<string | null | undefined>(undefined);
 
   const urlTenantParam = new URLSearchParams(location.search).get('tenant')?.trim().toLowerCase() || null;
@@ -206,6 +207,26 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       void fetchActiveTenant();
     }
   }, [urlTenantParam, fetchActiveTenant]);
+
+  // Scope theme skin attribute cleanly on <html> and default shazly tenant to Dark Mode if user hasn't toggled
+  useEffect(() => {
+    const root = document.documentElement;
+    if (!tenant) {
+      root.removeAttribute('data-theme-skin');
+      return;
+    }
+
+    const themeKey = tenant.theme_key || 'default';
+    root.setAttribute('data-theme-skin', themeKey);
+
+    if (themeKey === 'shazly') {
+      applyDefaultModeIfUnset('dark');
+    }
+
+    return () => {
+      root.removeAttribute('data-theme-skin');
+    };
+  }, [tenant, applyDefaultModeIfUnset]);
 
   const updateTenantLocally = useCallback((patch: Partial<Tenant>) => {
     setTenant((prev) => {

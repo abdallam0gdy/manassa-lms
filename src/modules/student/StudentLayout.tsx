@@ -16,6 +16,7 @@ import { useTenant } from '@/core/tenant/TenantProvider';
 import { useAuth } from '@/core/security/AuthProvider';
 import { useColorMode } from '@/core/hooks/useColorMode';
 import { getGradeLabel, getTrackLabel } from '@/core/utils/egyptianAcademic';
+import { CompassLogoSVG } from '@/themes/shazly/components/CompassLogoSVG';
 
 export const StudentLayout: React.FC = () => {
   const { tenant } = useTenant();
@@ -45,6 +46,10 @@ export const StudentLayout: React.FC = () => {
               alt={tenant.brand_name}
               className="w-10 h-10 rounded-xl object-cover border border-zinc-200/80 dark:border-white/10 shrink-0"
             />
+          ) : tenant.theme_key === 'shazly' ? (
+            <div className="w-11 h-11 shrink-0 flex items-center justify-center">
+              <CompassLogoSVG className="w-full h-auto" />
+            </div>
           ) : (
             <div className="w-10 h-10 rounded-xl bg-brand-primary text-white flex items-center justify-center shrink-0 shadow-md shadow-brand-primary/20">
               <GraduationCap className="w-5 h-5" />
@@ -115,9 +120,16 @@ export const StudentLayout: React.FC = () => {
           >
             <div>
               <div className="flex items-center justify-between pb-4 mb-4 border-b border-zinc-100 dark:border-white/[0.06]">
-                <span className="font-extrabold tracking-tight text-base text-zinc-900 dark:text-white">
-                  {tenant.brand_name}
-                </span>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {tenant.theme_key === 'shazly' && !tenant.logo_url && (
+                    <div className="w-9 h-9 shrink-0 flex items-center justify-center">
+                      <CompassLogoSVG className="w-full h-auto" />
+                    </div>
+                  )}
+                  <span className="font-extrabold tracking-tight text-base text-zinc-900 dark:text-white truncate">
+                    {tenant.brand_name}
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}

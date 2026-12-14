@@ -7,6 +7,7 @@ export default {
       fontFamily: {
         sans: ['Cairo', 'system-ui', '-apple-system', 'sans-serif'],
         cairo: ['Cairo', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
         brand: {

@@ -1,9 +1,8 @@
-import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import gsap from 'gsap';
 import {
   BookOpen,
-  Facebook,
-  GraduationCap,
   LayoutDashboard,
   LogIn,
   LogOut,
@@ -11,11 +10,27 @@ import {
   Moon,
   Sun,
   UserPlus,
-  Youtube,
 } from 'lucide-react';
 import { useTenant } from '@/core/tenant/TenantProvider';
 import { useAuth } from '@/core/security/AuthProvider';
 import { useColorMode } from '@/core/hooks/useColorMode';
+import { CompassLogoSVG } from '@/themes/shazly/components/CompassLogoSVG';
+import {
+  CompassIntroOverlay,
+  SHAZLY_INTRO_STORAGE_KEY,
+} from '@/themes/shazly/components/CompassIntroOverlay';
+
+interface ShazlyIntroContextValue {
+  introDone: boolean;
+}
+
+const ShazlyIntroContext = createContext<ShazlyIntroContextValue>({
+  introDone: true,
+});
+
+export function useShazlyIntro(): ShazlyIntroContextValue {
+  return useContext(ShazlyIntroContext);
+}
 
 interface ThemeShellProps {
   children: React.ReactNode;
@@ -23,9 +38,47 @@ interface ThemeShellProps {
 
 export const ThemeShell: React.FC<ThemeShellProps> = ({ children }) => {
   const { tenant } = useTenant();
-  const { profile, isAuthenticated, isStaff, signOut } = useAuth();
+  const { isAuthenticated, isStaff, signOut } = useAuth();
   const { isDark, toggleMode } = useColorMode();
+  const location = useLocation();
   const navigate = useNavigate();
+
+  const isLandingRoute = location.pathname === '/';
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  const toggleIconRef = useRef<HTMLSpanElement | null>(null);
+  const hasMountedToggleRef = useRef(false);
+
+  const [introDone, setIntroDone] = useState<boolean>(() => {
+    if (!isLandingRoute) return true;
+    try {
+      return sessionStorage.getItem(SHAZLY_INTRO_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleIntroComplete = useCallback(() => {
+    setIntroDone(true);
+  }, []);
+
+  // Animate Dark/Light icon rotation cleanly inside gsap.context
+  useEffect(() => {
+    if (!hasMountedToggleRef.current) {
+      hasMountedToggleRef.current = true;
+      return;
+    }
+    if (!toggleIconRef.current) return;
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        toggleIconRef.current,
+        { rotation: isDark ? 90 : -90, scale: 0.6 },
+        { rotation: 0, scale: 1, duration: 0.45, ease: 'back.out(1.7)' }
+      );
+    }, shellRef);
+
+    return () => ctx.revert();
+  }, [isDark]);
 
   const whatsappRaw = (tenant.hero_config.whatsapp_number || '').replace(/\D/g, '');
   const whatsappLink = whatsappRaw
@@ -37,165 +90,217 @@ export const ThemeShell: React.FC<ThemeShellProps> = ({ children }) => {
     navigate('/');
   };
 
+  const navLinks = [
+    { id: 'sec-north', letter: 'N', label: 'البداية' },
+    { id: 'sec-east', letter: 'E', label: 'منهجية البوصلة' },
+    { id: 'sec-south', letter: 'S', label: 'الوجهات الدراسية' },
+    { id: 'sec-west', letter: 'W', label: 'ابدأ رحلتك' },
+  ];
+
+  const teacherShortName = tenant.hero_config.teacher_name || 'مستر الشاذلي';
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#fafafa] dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100">
-      {/* Floating Glassmorphic Navbar */}
-      <header className="no-print sticky top-0 z-40 bg-white/80 dark:bg-[#09090b]/80 backdrop-blur-xl border-b border-zinc-200/80 dark:border-white/[0.08]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-3">
-          <Link to="/" className="flex items-center gap-3 min-w-0 group">
-            {tenant.logo_url ? (
-              <img
-                src={tenant.logo_url}
-                alt={tenant.brand_name}
-                className="w-10 h-10 rounded-xl object-cover border border-zinc-200/80 dark:border-white/10 shrink-0 shadow-sm"
+    <ShazlyIntroContext.Provider value={{ introDone }}>
+      <div
+        ref={shellRef}
+        className="relative min-h-screen flex flex-col overflow-x-clip text-main"
+      >
+        {/* Fixed Full-Viewport Topographic & Meridian Arc Backdrop */}
+        <div
+          className="fixed inset-0 pointer-events-none z-0 overflow-hidden meridian-bg"
+          aria-hidden="true"
+        >
+          <svg
+            className="w-full h-full"
+            viewBox="0 0 1440 900"
+            preserveAspectRatio="xMidYMid slice"
+            fill="none"
+          >
+            <g stroke="#C2A673" strokeWidth="1">
+              <circle cx="720" cy="450" r="220" strokeDasharray="4 8" />
+              <circle cx="720" cy="450" r="390" />
+              <circle cx="720" cy="450" r="560" strokeDasharray="2 10" />
+              <circle cx="720" cy="450" r="740" />
+              <path d="M -100 180 Q 720 340 1540 180" />
+              <path d="M -100 720 Q 720 560 1540 720" />
+              <path d="M 320 -100 Q 520 450 320 1000" strokeDasharray="5 9" />
+              <path d="M 1120 -100 Q 920 450 1120 1000" strokeDasharray="5 9" />
+              <line x1="720" y1="0" x2="720" y2="900" strokeDasharray="3 9" />
+              <line x1="0" y1="450" x2="1440" y2="450" strokeDasharray="3 9" />
+              <path
+                d="M -60 40 C 180 120, 260 280, 120 420 C -10 550, 180 760, 420 920"
+                strokeWidth="1.2"
               />
-            ) : (
-              <div className="w-10 h-10 rounded-xl bg-brand-primary text-white flex items-center justify-center shadow-md shadow-brand-primary/20 shrink-0 group-hover:scale-[1.03] transition-transform">
-                <GraduationCap className="w-5 h-5" />
-              </div>
-            )}
-            <div className="truncate">
-              <span className="block text-sm sm:text-base font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50 truncate">
-                {tenant.brand_name}
-              </span>
-              {tenant.hero_config.teacher_name && (
-                <span className="hidden sm:block text-xs text-zinc-500 dark:text-zinc-400 truncate">
-                  {tenant.hero_config.teacher_name}
+              <path
+                d="M 1500 60 C 1240 160, 1180 340, 1320 480 C 1440 600, 1240 780, 1020 930"
+                strokeWidth="1.2"
+              />
+            </g>
+          </svg>
+        </div>
+
+        {/* After Effects Layered SVG Intro Overlay (Auto-plays once per session on /) */}
+        <CompassIntroOverlay autoPlay={isLandingRoute} onComplete={handleIntroComplete} />
+
+        {/* Glassmorphic Floating Navbar */}
+        <header
+          className={`no-print ${
+            isLandingRoute ? 'fixed top-0 inset-x-0' : 'sticky top-0'
+          } z-50 px-3 sm:px-6 pt-3 sm:pt-4 pointer-events-none`}
+        >
+          <nav className="max-w-7xl mx-auto surface-glass rounded-2xl px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 sm:gap-3 pointer-events-auto shadow-lg">
+            {/* Brand Compact SVG Lockup */}
+            <Link
+              to="/"
+              className="flex items-center gap-2.5 sm:gap-3 group shrink-0 min-w-0"
+              aria-label="THE COMPASS IN ENGLISH"
+            >
+              {tenant.logo_url ? (
+                <img
+                  src={tenant.logo_url}
+                  alt={tenant.brand_name}
+                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl object-cover border border-[#C2A673]/30 shrink-0"
+                />
+              ) : (
+                <div
+                  dir="ltr"
+                  className="w-10 h-10 sm:w-11 sm:h-11 shrink-0 transition-transform duration-300 group-hover:scale-105 flex items-center justify-center"
+                >
+                  <CompassLogoSVG className="w-full h-auto" />
+                </div>
+              )}
+              <div className="hidden sm:flex flex-col leading-tight min-w-0">
+                <span
+                  dir="ltr"
+                  className="text-xs font-extrabold tracking-[0.14em] text-main truncate"
+                >
+                  THE COMPASS
                 </span>
+                <span className="text-[11px] font-semibold text-[#C2A673] truncate">
+                  {teacherShortName} · الإنجليزية
+                </span>
+              </div>
+            </Link>
+
+            {/* Cardinal Navigation Links */}
+            <div className="hidden xl:flex items-center gap-6 text-sm font-bold text-sub">
+              {navLinks.map((item) =>
+                isLandingRoute ? (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    className="hover:text-[#C2A673] transition-colors flex items-center gap-1.5"
+                  >
+                    <span dir="ltr" className="font-mono text-[10px] text-[#C2A673]/80">
+                      {item.letter}
+                    </span>
+                    <span>{item.label}</span>
+                  </a>
+                ) : (
+                  <Link
+                    key={item.id}
+                    to={`/#${item.id}`}
+                    className="hover:text-[#C2A673] transition-colors flex items-center gap-1.5"
+                  >
+                    <span dir="ltr" className="font-mono text-[10px] text-[#C2A673]/80">
+                      {item.letter}
+                    </span>
+                    <span>{item.label}</span>
+                  </Link>
+                )
               )}
             </div>
-          </Link>
 
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            <button
-              type="button"
-              onClick={toggleMode}
-              className="w-10 h-10 rounded-full border border-zinc-200/80 dark:border-white/10 bg-zinc-100/70 dark:bg-white/[0.04] text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:border-zinc-300 dark:hover:border-white/20 flex items-center justify-center transition-colors"
-              aria-label="تبديل المظهر الفاتح والداكن"
-              title={isDark ? 'الوضع النهاري' : 'الوضع الليلي'}
-            >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
+            {/* Theme & Auth Controls */}
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {/* Dark / Light Mode Toggle */}
+              <button
+                type="button"
+                onClick={toggleMode}
+                className="flex items-center justify-center w-9 h-9 rounded-xl border border-[#C2A673]/30 hover:border-[#C2A673] bg-[#C2A673]/5 hover:bg-[#C2A673]/15 text-[#C2A673] transition-all active:scale-95"
+                aria-label="تبديل الوضع الليلي والنهاري"
+                title="تبديل المظهر (داكن / فاتح)"
+              >
+                <span ref={toggleIconRef} className="inline-flex items-center justify-center">
+                  {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                </span>
+              </button>
 
-            {isAuthenticated && profile ? (
-              <>
-                <Link
-                  to={isStaff ? '/teacher' : '/student'}
-                  className="inline-flex items-center gap-2 px-4 sm:px-5 h-10 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-bold shadow-md shadow-brand-primary/20 hover:opacity-95 transition-opacity"
-                >
-                  {isStaff ? (
-                    <>
-                      <LayoutDashboard className="w-4 h-4" />
-                      <span>لوحة المعلم</span>
-                    </>
-                  ) : (
-                    <>
-                      <BookOpen className="w-4 h-4" />
-                      <span>كورساتي</span>
-                    </>
-                  )}
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => void handleSignOut()}
-                  className="inline-flex items-center gap-1.5 px-3.5 h-10 rounded-full border border-zinc-200/80 dark:border-white/10 text-zinc-600 dark:text-zinc-300 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-200 dark:hover:border-rose-500/30 text-xs sm:text-sm font-semibold transition-colors"
-                  title="تسجيل الخروج"
-                >
-                  <LogOut className="w-4 h-4" />
-                  <span className="hidden md:inline">خروج</span>
-                </button>
-              </>
-            ) : (
-              <>
-                <Link
-                  to="/login"
-                  className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full border border-zinc-200/80 dark:border-white/10 bg-white/80 dark:bg-white/[0.04] hover:border-zinc-300 dark:hover:border-white/20 text-zinc-800 dark:text-zinc-100 text-xs sm:text-sm font-bold transition-colors"
-                >
-                  <LogIn className="w-3.5 h-3.5 text-brand-primary" />
-                  <span>تسجيل الدخول</span>
-                </Link>
-                <Link
-                  to="/register"
-                  className="inline-flex items-center gap-1.5 px-4 sm:px-5 h-10 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-bold shadow-md shadow-brand-primary/20 hover:opacity-95 transition-opacity"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  <span>إنشاء حساب</span>
-                </Link>
-              </>
-            )}
-          </div>
+              {/* Real Auth Navigation Buttons */}
+              {isAuthenticated ? (
+                <>
+                  <Link
+                    to={isStaff ? '/teacher' : '/student'}
+                    className="btn-gold inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-[13px]"
+                  >
+                    {isStaff ? (
+                      <>
+                        <LayoutDashboard className="w-3.5 h-3.5" />
+                        <span>لوحة التحكم</span>
+                      </>
+                    ) : (
+                      <>
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>كورساتي</span>
+                      </>
+                    )}
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => void handleSignOut()}
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-[#C2A673]/25 hover:border-rose-500/50 hover:bg-rose-500/10 text-sub hover:text-rose-400 transition-colors"
+                    title="تسجيل الخروج"
+                    aria-label="تسجيل الخروج"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    className="btn-outline-gold inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-[13px]"
+                  >
+                    <LogIn className="w-3.5 h-3.5 text-[#C2A673]" />
+                    <span className="hidden sm:inline">تسجيل الدخول</span>
+                    <span className="sm:hidden">دخول</span>
+                  </Link>
+                  <Link
+                    to="/register"
+                    className="btn-gold inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-[13px]"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">حساب جديد</span>
+                    <span className="sm:hidden">اشتراك</span>
+                  </Link>
+                </>
+              )}
+            </div>
+          </nav>
+        </header>
+
+        {/* Main View */}
+        <div className={`relative z-10 flex-1 ${isLandingRoute ? '' : 'pt-4 sm:pt-6'}`}>
+          {children}
         </div>
-      </header>
 
-      {/* Main Content */}
-      <main className="flex-1">{children}</main>
-
-      {/* Minimal Elevated Footer */}
-      <footer className="no-print bg-white dark:bg-[#111114] border-t border-zinc-200/80 dark:border-white/[0.08] py-9 mt-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-5">
-          <div className="text-center sm:text-right">
-            <p className="font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
-              {tenant.brand_name}
-            </p>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 tabular-nums">
-              جميع الحقوق محفوظة © {new Date().getFullYear()} — منصة تعليمية ذكية لطلاب المرحلة
-              الثانوية
-            </p>
-          </div>
-          <div className="flex items-center gap-2.5">
-            {tenant.hero_config.facebook_url && (
-              <a
-                href={tenant.hero_config.facebook_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-10 h-10 rounded-full border border-zinc-200/80 dark:border-white/10 bg-zinc-50 dark:bg-white/[0.03] text-zinc-600 dark:text-zinc-300 hover:text-brand-primary hover:border-brand-primary/40 flex items-center justify-center transition-colors"
-                aria-label="فيسبوك"
-              >
-                <Facebook className="w-4 h-4" />
-              </a>
-            )}
-            {tenant.hero_config.youtube_url && (
-              <a
-                href={tenant.hero_config.youtube_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-10 h-10 rounded-full border border-zinc-200/80 dark:border-white/10 bg-zinc-50 dark:bg-white/[0.03] text-zinc-600 dark:text-zinc-300 hover:text-rose-500 hover:border-rose-500/40 flex items-center justify-center transition-colors"
-                aria-label="يوتيوب"
-              >
-                <Youtube className="w-4 h-4" />
-              </a>
-            )}
-            {whatsappLink && (
-              <a
-                href={whatsappLink}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-10 h-10 rounded-full border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 flex items-center justify-center transition-colors"
-                aria-label="واتساب"
-              >
-                <MessageCircle className="w-4 h-4" />
-              </a>
-            )}
-          </div>
-        </div>
-      </footer>
-
-      {/* Floating WhatsApp Support Pill */}
-      {whatsappLink && (
-        <a
-          href={whatsappLink}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="no-print fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm shadow-xl shadow-emerald-600/25 ring-1 ring-white/20 transition-all hover:-translate-y-0.5"
-          aria-label="تواصل معنا عبر واتساب"
-        >
-          <MessageCircle className="w-4 h-4 sm:w-5 sm:h-5 fill-current" />
-          <span className="hidden sm:inline">تواصل واتساب</span>
-        </a>
-      )}
-    </div>
+        {/* Floating WhatsApp Support Button (Bottom-Right so it NEVER overlaps Bottom-Left Mini Compass HUD) */}
+        {whatsappLink && (
+          <a
+            href={whatsappLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="no-print fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-3 shadow-lg shadow-emerald-950/35 transition-all hover:scale-105 active:scale-95"
+            aria-label="تواصل عبر واتساب للدعم"
+            title="تواصل عبر واتساب"
+          >
+            <MessageCircle className="w-5 h-5" />
+            <span className="hidden sm:inline text-xs font-extrabold">الدعم عبر واتساب</span>
+          </a>
+        )}
+      </div>
+    </ShazlyIntroContext.Provider>
   );
 };
 
 export default ThemeShell;
-
