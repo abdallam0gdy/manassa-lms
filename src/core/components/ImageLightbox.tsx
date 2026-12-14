@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { RotateCcw, RotateCw, X, ZoomIn, ZoomOut } from 'lucide-react';
 
 interface ImageLightboxProps {
@@ -47,11 +48,11 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
     };
   }, [imageUrl, onClose]);
 
-  if (!imageUrl) return null;
+  if (!imageUrl || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
-      className="no-print fixed inset-0 z-[90] bg-slate-950/92 backdrop-blur-md flex flex-col"
+      className="no-print !m-0 fixed inset-0 z-[90] bg-slate-950/92 backdrop-blur-md flex flex-col"
       onClick={onClose}
     >
       <div
@@ -147,6 +148,7 @@ export const ImageLightbox: React.FC<ImageLightboxProps> = ({
           />
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

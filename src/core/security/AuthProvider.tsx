@@ -322,6 +322,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       if (!active) return;
 
+      const localDeviceId = await getOrCreatePersistentDeviceId();
+      if (!active) return;
+
       channelRef = supabase
         .channel(`profile-session-guard-${profile.id}`)
         .on(
@@ -346,6 +349,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               if (localSessionId && updated.active_session_id !== localSessionId) {
                 void performForcedSignOut(SESSION_DISPLACED_MESSAGE, profile.id);
               }
+            }
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'DELETE',
+            schema: 'public',
+            table: 'user_devices',
+            filter: `user_id=eq.${profile.id}`,
+          },
+          (payload) => {
+            if (loginInFlightRef.current || profile.role !== 'student') return;
+            const removed = payload.old as { device_id?: string };
+            if (removed?.device_id && removed.device_id === localDeviceId) {
+              void performForcedSignOut(DEVICE_REVOKED_MESSAGE, profile.id);
             }
           }
         )

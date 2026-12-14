@@ -15,6 +15,7 @@ import {
 import { useTenant } from '@/core/tenant/TenantProvider';
 import { useAuth } from '@/core/security/AuthProvider';
 import { useColorMode } from '@/core/hooks/useColorMode';
+import { useStudentRealtime } from '@/core/hooks/useRealtimeSync';
 import { getGradeLabel, getTrackLabel } from '@/core/utils/egyptianAcademic';
 import { CompassLogoSVG } from '@/themes/shazly/components/CompassLogoSVG';
 
@@ -24,6 +25,8 @@ export const StudentLayout: React.FC = () => {
   const { isDark, toggleMode } = useColorMode();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useStudentRealtime();
 
   const navItems = [
     { to: '/student', label: 'كورساتي والمحتوى', icon: BookOpen, end: true },
@@ -187,7 +190,7 @@ export const StudentLayout: React.FC = () => {
 
       {/* Main Content Area + Minimal Glass Topbar */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="no-print sticky top-0 z-30 h-16 bg-white/80 dark:bg-[#09090b]/80 backdrop-blur-xl border-b border-zinc-200/80 dark:border-white/[0.08] px-4 sm:px-8 flex items-center justify-between gap-3">
+        <header className="no-print sticky top-0 z-30 h-[72px] bg-white/80 dark:bg-[#09090b]/80 backdrop-blur-xl border-b border-zinc-200/80 dark:border-white/[0.08] px-4 sm:px-8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"

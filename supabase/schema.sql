@@ -274,22 +274,37 @@ CREATE INDEX IF NOT EXISTS idx_lesson_views_tenant_id ON public.lesson_views(ten
 CREATE INDEX IF NOT EXISTS idx_lesson_views_user_lesson ON public.lesson_views(user_id, lesson_id);
 
 -- -----------------------------------------------------------------------------
--- 4. REALTIME CONFIGURATION ON PROFILES (Single Active Session Enforcement)
+-- 4. REALTIME CONFIGURATION (Session Guard + Live Teacher/Student Dashboard Sync)
 -- -----------------------------------------------------------------------------
 ALTER TABLE public.profiles REPLICA IDENTITY FULL;
+ALTER TABLE public.user_devices REPLICA IDENTITY FULL;
+ALTER TABLE public.assessment_submissions REPLICA IDENTITY FULL;
+ALTER TABLE public.enrollments REPLICA IDENTITY FULL;
+ALTER TABLE public.access_codes REPLICA IDENTITY FULL;
 
 DO $$
+DECLARE
+  v_table text;
+  v_tables text[] := ARRAY[
+    'profiles',
+    'user_devices',
+    'assessment_submissions',
+    'enrollments',
+    'access_codes'
+  ];
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
-    IF NOT EXISTS (
-      SELECT 1
-      FROM pg_publication_tables
-      WHERE pubname = 'supabase_realtime'
-        AND schemaname = 'public'
-        AND tablename = 'profiles'
-    ) THEN
-      ALTER PUBLICATION supabase_realtime ADD TABLE public.profiles;
-    END IF;
+    FOREACH v_table IN ARRAY v_tables LOOP
+      IF NOT EXISTS (
+        SELECT 1
+        FROM pg_publication_tables
+        WHERE pubname = 'supabase_realtime'
+          AND schemaname = 'public'
+          AND tablename = v_table
+      ) THEN
+        EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', v_table);
+      END IF;
+    END LOOP;
   END IF;
 END
 $$;

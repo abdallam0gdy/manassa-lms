@@ -20,6 +20,7 @@ import { supabase } from '@/core/supabase';
 import { useTenant } from '@/core/tenant/TenantProvider';
 import { useAuth } from '@/core/security/AuthProvider';
 import { useColorMode } from '@/core/hooks/useColorMode';
+import { useTeacherRealtime } from '@/core/hooks/useRealtimeSync';
 import { CompassLogoSVG } from '@/themes/shazly/components/CompassLogoSVG';
 
 export const TeacherLayout: React.FC = () => {
@@ -29,6 +30,8 @@ export const TeacherLayout: React.FC = () => {
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  useTeacherRealtime();
+
   const { data: pendingEssaysCount = 0 } = useQuery<number>({
     queryKey: ['pending-essays-count', tenant.id],
     queryFn: async () => {
@@ -36,7 +39,7 @@ export const TeacherLayout: React.FC = () => {
       if (error || !Array.isArray(data)) return 0;
       return data.length;
     },
-    refetchInterval: 30000,
+    refetchInterval: 60000,
   });
 
   const navItems = [
@@ -222,7 +225,7 @@ export const TeacherLayout: React.FC = () => {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 print:block">
-        <header className="no-print sticky top-0 z-30 h-16 bg-white/80 dark:bg-[#09090b]/80 backdrop-blur-xl border-b border-zinc-200/80 dark:border-white/[0.08] px-4 sm:px-8 flex items-center justify-between gap-3">
+        <header className="no-print sticky top-0 z-30 h-[72px] bg-white/80 dark:bg-[#09090b]/80 backdrop-blur-xl border-b border-zinc-200/80 dark:border-white/[0.08] px-4 sm:px-8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"

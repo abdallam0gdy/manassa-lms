@@ -89,6 +89,22 @@ export const TeacherStudentsPage: React.FC = () => {
     },
   });
 
+  const { data: deviceCountsByUser = {} } = useQuery<Record<string, number>>({
+    queryKey: ['teacher-student-device-counts', tenant.id],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('user_devices')
+        .select('user_id')
+        .eq('tenant_id', tenant.id);
+      if (error || !data) return {};
+      const counts: Record<string, number> = {};
+      (data as Array<{ user_id: string }>).forEach((row) => {
+        counts[row.user_id] = (counts[row.user_id] || 0) + 1;
+      });
+      return counts;
+    },
+  });
+
   const filterTrackOptions = useMemo(() => {
     const allTracks = tenant.settings.academic_tracks || [];
     if (filterGrade === '1sec') return [];
@@ -198,9 +214,14 @@ export const TeacherStudentsPage: React.FC = () => {
         .eq('tenant_id', tenant.id);
       if (error) throw error;
       toast.success(`تم حذف الجهاز (${device.device_label}) من حساب الطالب بنجاح`);
-      await queryClient.invalidateQueries({
-        queryKey: ['teacher-student-devices', activeStudent?.id],
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ['teacher-student-devices', activeStudent?.id],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['teacher-student-device-counts', tenant.id],
+        }),
+      ]);
     } catch {
       toast.error('تعذر حذف الجهاز');
     } finally {
@@ -533,7 +554,13 @@ export const TeacherStudentsPage: React.FC = () => {
                     </td>
 
                     <td className="px-5 py-4 text-xs font-extrabold tabular-nums">
-                      {st.max_devices_override ?? tenant.settings.default_max_devices} جهاز
+                      <span className="inline-flex items-center gap-1.5">
+                        <Smartphone className="w-3.5 h-3.5 text-brand-primary shrink-0" />
+                        <span>
+                          {deviceCountsByUser[st.id] || 0} /{' '}
+                          {st.max_devices_override ?? tenant.settings.default_max_devices} جهاز
+                        </span>
+                      </span>
                       {st.max_devices_override !== null && (
                         <span className="mr-1 text-[10px] text-amber-600 dark:text-amber-400">
                           (مخصص)
