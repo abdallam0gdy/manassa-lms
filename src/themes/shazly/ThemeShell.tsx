@@ -17,7 +17,7 @@ import { useColorMode } from '@/core/hooks/useColorMode';
 import { CompassLogoSVG } from '@/themes/shazly/components/CompassLogoSVG';
 import {
   CompassIntroOverlay,
-  SHAZLY_INTRO_STORAGE_KEY,
+  hasShazlyIntroPlayed,
 } from '@/themes/shazly/components/CompassIntroOverlay';
 
 interface ShazlyIntroContextValue {
@@ -50,11 +50,7 @@ export const ThemeShell: React.FC<ThemeShellProps> = ({ children }) => {
 
   const [introDone, setIntroDone] = useState<boolean>(() => {
     if (!isLandingRoute) return true;
-    try {
-      return sessionStorage.getItem(SHAZLY_INTRO_STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
+    return hasShazlyIntroPlayed();
   });
 
   const handleIntroComplete = useCallback(() => {

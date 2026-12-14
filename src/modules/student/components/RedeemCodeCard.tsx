@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, CheckCircle2, KeyRound, Loader2, Sparkles } from 'lucide-react';
 import { supabase } from '@/core/supabase';
+import { useTenant } from '@/core/tenant/TenantProvider';
 import { useToast } from '@/core/components/ToastProvider';
 
 interface RedeemCodeCardProps {
@@ -31,9 +32,11 @@ export const RedeemCodeCard: React.FC<RedeemCodeCardProps> = ({
     text: string;
   } | null>(null);
 
+  const { tenant } = useTenant();
   const toast = useToast();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const codePlaceholder = `${tenant.slug.toUpperCase().slice(0, 6)}-XXXX-XXXX`;
 
   const handleRedeem = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -112,7 +115,7 @@ export const RedeemCodeCard: React.FC<RedeemCodeCardProps> = ({
           <input
             type="text"
             dir="ltr"
-            placeholder="DEMO-3SEC-1001"
+            placeholder={codePlaceholder}
             value={code}
             onChange={(e) => {
               setCode(e.target.value.toUpperCase());
@@ -194,7 +197,7 @@ export const RedeemCodeCard: React.FC<RedeemCodeCardProps> = ({
             <input
               type="text"
               dir="ltr"
-              placeholder="مثال: DEMO-3SEC-1001"
+              placeholder={`مثال: ${codePlaceholder}`}
               value={code}
               onChange={(e) => {
                 setCode(e.target.value.toUpperCase());

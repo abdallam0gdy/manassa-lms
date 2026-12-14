@@ -29,6 +29,9 @@ export const ColorModeProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const saved = getSavedColorMode();
     if (saved) return saved;
     try {
+      if (typeof document !== 'undefined' && document.documentElement.classList.contains('dark')) {
+        return 'dark';
+      }
       if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
         return 'dark';
       }

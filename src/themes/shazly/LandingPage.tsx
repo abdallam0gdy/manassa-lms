@@ -5,10 +5,12 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   BookOpen,
+  CheckCircle2,
   ClipboardCheck,
   Facebook,
   Filter,
   RotateCcw,
+  Sparkles,
   Youtube,
 } from 'lucide-react';
 import { supabase } from '@/core/supabase';
@@ -216,6 +218,10 @@ const ShazlyLandingContent: React.FC = () => {
   const heroBio =
     hero.bio ||
     `مع ${teacherName}، تتحول اللغة الإنجليزية من مادة حفظٍ مشتتة إلى خريطة ذهنية دقيقة الإحداثيات — فهم عميق للقواعد، تدريب منهجي على التقييم الحديث، ومسار واضح نحو الدرجة النهائية.`;
+
+  const heroHighlights = Array.isArray(hero.highlights)
+    ? hero.highlights.map((h) => h.trim()).filter(Boolean).slice(0, 3)
+    : [];
 
   const hasActiveFilter =
     selectedGrade !== 'all' || selectedEduType !== 'all' || selectedTrack !== 'all';
@@ -681,24 +687,38 @@ const ShazlyLandingContent: React.FC = () => {
           <div className="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
             {/* Right Column (RTL Primary): Editorial Copy & Magnetic CTAs */}
             <div className="lg:col-span-6 relative z-20 space-y-7 text-right">
-              <div className="hero-stagger inline-flex items-center gap-3 px-4 py-1.5 rounded-full border border-[#C2A673]/30 bg-[#C2A673]/10">
+              <div className="hero-stagger inline-flex items-center gap-3 px-4 py-1.5 rounded-full border border-[#C2A673]/35 bg-[#C2A673]/10">
                 <span className="w-2 h-2 rounded-full bg-[#C2A673] animate-pulse" />
-                <span dir="ltr" className="font-mono text-xs font-bold tracking-widest text-[#C2A673]">
+                <span dir="ltr" className="font-mono text-xs font-bold tracking-widest text-gold-adaptive">
                   000° N · TRUE NORTH
                 </span>
                 <span className="text-xs font-bold text-sub">منصة الثانوية العامة</span>
               </div>
 
-              <h1 className="hero-stagger text-4xl sm:text-5xl xl:text-[3.45rem] font-black leading-[1.24] tracking-tight text-main">
+              <h1 className="hero-stagger text-3xl sm:text-5xl xl:text-[3.35rem] font-black leading-[1.38] tracking-tight text-main">
                 {headlineLead}
                 {headlineAccent && (
-                  <span className="block mt-1.5 gold-gradient-text">{headlineAccent}</span>
+                  <span className="block mt-1 gold-gradient-text">{headlineAccent}</span>
                 )}
               </h1>
 
-              <p className="hero-stagger text-base sm:text-lg text-sub leading-relaxed max-w-xl font-medium">
+              <p className="hero-stagger text-base sm:text-lg text-sub leading-[1.85] max-w-xl font-medium">
                 {heroBio}
               </p>
+
+              {heroHighlights.length > 0 && (
+                <ul className="hero-stagger flex flex-wrap gap-2.5 pt-0.5">
+                  {heroHighlights.map((item, idx) => (
+                    <li
+                      key={idx}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#C2A673]/[0.08] border border-[#C2A673]/25 text-xs font-bold text-main"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 text-gold-adaptive shrink-0" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
 
               {/* Magnetic Interactive CTAs */}
               <div className="hero-stagger flex flex-wrap items-center gap-4 pt-2">
@@ -997,23 +1017,27 @@ const ShazlyLandingContent: React.FC = () => {
           </div>
         </section>
 
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="divider-gold" />
+        </div>
+
         {/* ==================== SECTION B: METHODOLOGY — E (090°) ==================== */}
         <section
           id="sec-east"
           data-dir="E"
           data-label="المنهجية"
           data-deg="090°"
-          className="relative py-24 sm:py-32 px-4 sm:px-6"
+          className="relative py-20 sm:py-28 px-4 sm:px-6"
         >
           <div className="max-w-7xl mx-auto">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
               <div className="space-y-3">
-                <div className="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full border border-[#C2A673]/30 bg-[#C2A673]/10">
-                  <span dir="ltr" className="font-mono text-xs font-bold text-[#C2A673]">
+                <div className="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full border border-[#C2A673]/35 bg-[#C2A673]/10">
+                  <span dir="ltr" className="font-mono text-xs font-bold text-gold-adaptive">
                     090° E · BEARING EAST
                   </span>
                 </div>
-                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-main">
+                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black leading-[1.38] text-main">
                   منهجية <span className="gold-gradient-text">البوصلة</span> في التعليم
                 </h2>
               </div>
@@ -1168,22 +1192,26 @@ const ShazlyLandingContent: React.FC = () => {
           </div>
         </section>
 
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="divider-gold" />
+        </div>
+
         {/* ==================== SECTION C: LIVE COURSES CATALOG — S (180°) ==================== */}
         <section
           id="sec-south"
           data-dir="S"
           data-label="الوجهات"
           data-deg="180°"
-          className="relative py-24 sm:py-32 px-4 sm:px-6"
+          className="relative py-20 sm:py-28 px-4 sm:px-6"
         >
           <div className="max-w-7xl mx-auto">
             <div className="text-center max-w-2xl mx-auto mb-12 space-y-4">
-              <div className="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full border border-[#C2A673]/30 bg-[#C2A673]/10">
-                <span dir="ltr" className="font-mono text-xs font-bold text-[#C2A673]">
+              <div className="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full border border-[#C2A673]/35 bg-[#C2A673]/10">
+                <span dir="ltr" className="font-mono text-xs font-bold text-gold-adaptive">
                   180° S · DESTINATIONS
                 </span>
               </div>
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-main">
+              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black leading-[1.38] text-main">
                 اختر <span className="gold-gradient-text">وجهتك الدراسية</span>
               </h2>
               <p className="text-sub text-sm sm:text-base leading-relaxed font-medium">
@@ -1429,13 +1457,19 @@ const ShazlyLandingContent: React.FC = () => {
 
                         {/* Metadata Pills */}
                         <div className="flex flex-wrap items-center gap-2 mb-6">
+                          {course.has_free_preview && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400">
+                              <Sparkles className="w-3 h-3" />
+                              <span>حصة مجانية متاحة</span>
+                            </span>
+                          )}
                           {course.education_type && (
                             <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#C2A673]/10 border border-[#C2A673]/20 text-sub">
                               {getEducationTypeLabel(course.education_type)}
                             </span>
                           )}
                           {course.academic_track && (
-                            <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#C2A673]/10 border border-[#C2A673]/20 text-[#C2A673]">
+                            <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#C2A673]/10 border border-[#C2A673]/20 text-gold-adaptive">
                               {getTrackLabel(course.academic_track, tenant.settings.academic_tracks)}
                             </span>
                           )}
@@ -1484,16 +1518,20 @@ const ShazlyLandingContent: React.FC = () => {
           </div>
         </section>
 
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="divider-gold" />
+        </div>
+
         {/* ==================== SECTION D: BOLD CTA — W (270°) & FOOTER ==================== */}
         <section
           id="sec-west"
           data-dir="W"
           data-label="ابدأ رحلتك"
           data-deg="270°"
-          className="relative pt-24 pb-20 sm:pt-32 sm:pb-24 px-4 sm:px-6"
+          className="relative pt-20 pb-28 sm:pt-28 sm:pb-24 px-4 sm:px-6"
         >
           <div className="max-w-5xl mx-auto">
-            <div className="surface-card relative rounded-[2rem] p-8 sm:p-12 md:p-16 overflow-hidden">
+            <div className="surface-card relative rounded-[2rem] p-7 sm:p-12 md:p-16 overflow-hidden">
               <span className="corner-bracket corner-tl" />
               <span className="corner-bracket corner-tr" />
               <span className="corner-bracket corner-bl" />
@@ -1503,11 +1541,11 @@ const ShazlyLandingContent: React.FC = () => {
 
               <div className="relative z-10 space-y-8">
                 {/* Signature Logo-Inspired "THE —" Animated Gold Divider */}
-                <div dir="ltr" className="flex items-center gap-4 sm:gap-5">
-                  <span className="font-mono text-xs sm:text-sm font-bold tracking-[0.22em] text-[#C2A673] shrink-0">
+                <div dir="ltr" className="flex items-center gap-3 sm:gap-5 min-w-0">
+                  <span className="font-mono text-[11px] sm:text-sm font-bold tracking-[0.16em] sm:tracking-[0.22em] text-gold-adaptive shrink-0">
                     270° W · THE COMPASS
                   </span>
-                  <div className="flex-1 h-2 sm:h-2.5 rounded-full bg-[#C2A673]/15 overflow-hidden">
+                  <div className="flex-1 min-w-[40px] h-2 sm:h-2.5 rounded-full bg-[#C2A673]/15 overflow-hidden">
                     <div
                       id="cta-extending-bar"
                       className="w-full h-full rounded-full bg-gradient-to-r from-[#C2A673] via-[#DCC496] to-[#C2A673] origin-left will-change-transform"
@@ -1516,7 +1554,7 @@ const ShazlyLandingContent: React.FC = () => {
                 </div>
 
                 <div className="text-right space-y-4 max-w-2xl">
-                  <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-main leading-tight">
+                  <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-main leading-[1.38]">
                     حدّد وجهتك اليوم..
                     <span className="block gold-gradient-text mt-1">
                       وابدأ رحلتك نحو الدرجة النهائية

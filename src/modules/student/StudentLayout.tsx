@@ -10,6 +10,7 @@ import {
   Menu,
   Moon,
   Sun,
+  User,
   X,
 } from 'lucide-react';
 import { useTenant } from '@/core/tenant/TenantProvider';
@@ -31,6 +32,7 @@ export const StudentLayout: React.FC = () => {
   const navItems = [
     { to: '/student', label: 'كورساتي والمحتوى', icon: BookOpen, end: true },
     { to: '/student/results', label: 'نتائجي وامتحاناتي', icon: Award, end: false },
+    { to: '/student/profile', label: 'الملف الشخصي', icon: User, end: false },
   ];
 
   const handleLogout = async () => {
@@ -207,7 +209,11 @@ export const StudentLayout: React.FC = () => {
 
           <div className="flex items-center gap-2.5">
             {profile && (
-              <div className="hidden sm:flex items-center gap-2.5 pl-3 border-l border-zinc-200/80 dark:border-white/[0.08]">
+              <Link
+                to="/student/profile"
+                className="hidden sm:flex items-center gap-2.5 pl-3 border-l border-zinc-200/80 dark:border-white/[0.08] hover:opacity-80 transition-opacity"
+                title="عرض وتعديل الملف الشخصي"
+              >
                 <div className="text-left">
                   <p className="text-xs font-extrabold text-zinc-900 dark:text-zinc-50">
                     {profile.full_name}
@@ -219,7 +225,10 @@ export const StudentLayout: React.FC = () => {
                       : ''}
                   </p>
                 </div>
-              </div>
+                <span className="w-8 h-8 rounded-full bg-brand-primary/15 text-brand-primary ring-1 ring-inset ring-brand-primary/25 flex items-center justify-center text-xs font-black shrink-0">
+                  {profile.full_name.trim().charAt(0)}
+                </span>
+              </Link>
             )}
 
             <button

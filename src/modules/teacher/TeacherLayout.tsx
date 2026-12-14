@@ -13,6 +13,7 @@ import {
   Moon,
   Settings,
   Sun,
+  User,
   Users,
   X,
 } from 'lucide-react';
@@ -55,6 +56,7 @@ export const TeacherLayout: React.FC = () => {
     { to: '/teacher/codes', label: 'أكواد التفعيل والطباعة', icon: KeyRound, end: false },
     { to: '/teacher/students', label: 'الطلاب وإدارة الأجهزة', icon: Users, end: false },
     { to: '/teacher/settings', label: 'إعدادات المنصة والشُعب', icon: Settings, end: false },
+    { to: '/teacher/profile', label: 'الملف الشخصي', icon: User, end: false },
   ];
 
   const handleSignOut = async () => {
@@ -242,14 +244,23 @@ export const TeacherLayout: React.FC = () => {
 
           <div className="flex items-center gap-2.5">
             {profile && (
-              <div className="hidden sm:block text-left pl-3 border-l border-zinc-200/80 dark:border-white/[0.08]">
-                <p className="text-xs font-extrabold text-zinc-900 dark:text-zinc-50">
-                  {profile.full_name}
-                </p>
-                <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
-                  {profile.phone}
-                </p>
-              </div>
+              <Link
+                to="/teacher/profile"
+                className="hidden sm:flex items-center gap-2.5 pl-3 border-l border-zinc-200/80 dark:border-white/[0.08] hover:opacity-80 transition-opacity"
+                title="عرض وتعديل الملف الشخصي"
+              >
+                <div className="text-left">
+                  <p className="text-xs font-extrabold text-zinc-900 dark:text-zinc-50">
+                    {profile.full_name}
+                  </p>
+                  <p className="text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                    {profile.phone}
+                  </p>
+                </div>
+                <span className="w-8 h-8 rounded-full bg-brand-primary/15 text-brand-primary ring-1 ring-inset ring-brand-primary/25 flex items-center justify-center text-xs font-black shrink-0">
+                  {profile.full_name.trim().charAt(0)}
+                </span>
+              </Link>
             )}
             <button
               type="button"

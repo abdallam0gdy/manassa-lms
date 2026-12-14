@@ -64,14 +64,44 @@ function normalizeTenantRecord(raw: Record<string, unknown>): Tenant {
   };
 }
 
+function applyTenantFavicon(tenant: Tenant): void {
+  const href = tenant.logo_url?.trim()
+    ? tenant.logo_url.trim()
+    : tenant.theme_key === 'shazly'
+    ? '/favicon-compass.svg?v=2'
+    : '/favicon.svg?v=2';
+
+  let link = document.querySelector<HTMLLinkElement>('link#app-favicon, link[rel="icon"]');
+  if (!link) {
+    link = document.createElement('link');
+    link.id = 'app-favicon';
+    link.rel = 'icon';
+    document.head.appendChild(link);
+  }
+  link.href = href;
+  if (href.includes('.svg')) {
+    link.type = 'image/svg+xml';
+  } else {
+    link.removeAttribute('type');
+  }
+}
+
 function applyTenantBranding(tenant: Tenant): void {
   const root = document.documentElement;
-  root.setAttribute('data-theme-skin', tenant.theme_key || 'default');
+  const themeKey = tenant.theme_key || 'default';
+  root.setAttribute('data-theme-skin', themeKey);
   root.style.setProperty('--color-primary', tenant.primary_color);
   root.style.setProperty('--color-primary-rgb', hexToRgbChannels(tenant.primary_color, '2 132 199'));
   root.style.setProperty('--color-secondary', tenant.secondary_color);
   root.style.setProperty('--color-secondary-rgb', hexToRgbChannels(tenant.secondary_color, '15 23 42'));
   document.title = tenant.brand_name;
+  applyTenantFavicon(tenant);
+
+  try {
+    localStorage.setItem(`manassa_last_theme_skin:${window.location.hostname.toLowerCase()}`, themeKey);
+  } catch {
+    // Ignore storage restrictions
+  }
 }
 
 interface ResolvedTarget {
@@ -215,6 +245,7 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   // Scope theme skin attribute cleanly on <html> and default shazly tenant to Dark Mode if user hasn't toggled
   useEffect(() => {
+    if (loading) return;
     const root = document.documentElement;
     if (!tenant) {
       root.removeAttribute('data-theme-skin');
@@ -223,6 +254,7 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const themeKey = tenant.theme_key || 'default';
     root.setAttribute('data-theme-skin', themeKey);
+    applyTenantFavicon(tenant);
 
     if (themeKey === 'shazly') {
       applyDefaultModeIfUnset('dark');
@@ -231,7 +263,7 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => {
       root.removeAttribute('data-theme-skin');
     };
-  }, [tenant, applyDefaultModeIfUnset]);
+  }, [loading, tenant, applyDefaultModeIfUnset]);
 
   const updateTenantLocally = useCallback((patch: Partial<Tenant>) => {
     setTenant((prev) => {

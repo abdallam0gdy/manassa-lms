@@ -17,6 +17,7 @@ html[data-theme-skin="shazly"] {
   --text-secondary: #524F48;
   --text-muted: #847F74;
   --gold: #C2A673;
+  --gold-text: #8F723B;
   --gold-glow: #9C7D46;
   --gold-line: rgba(194, 166, 115, 0.34);
   --gold-line-strong: rgba(194, 166, 115, 0.65);
@@ -45,6 +46,7 @@ html.dark[data-theme-skin="shazly"] {
   --text-secondary: #A6A196;
   --text-muted: #706C64;
   --gold: #C2A673;
+  --gold-text: #C2A673;
   --gold-glow: #DCC496;
   --gold-line: rgba(194, 166, 115, 0.22);
   --gold-line-strong: rgba(194, 166, 115, 0.45);
@@ -204,19 +206,38 @@ html[data-theme-skin="shazly"] #intro-overlay {
   transition: background-color 0.4s ease;
 }
 
-/* Gold Gradient Accent Text */
+/* Gold Gradient Accent Text — Extra vertical paint padding prevents Arabic descender (ي / ر / و / ق) clipping */
 html[data-theme-skin="shazly"] .gold-gradient-text {
-  background: linear-gradient(125deg, #9E814F 0%, #C2A673 50%, #866B3D 100%);
+  background: linear-gradient(125deg, #9E814F 0%, #C2A673 50%, #7E6232 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  padding-top: 0.08em;
+  padding-bottom: 0.24em;
+  margin-bottom: -0.18em;
+  line-height: 1.42;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+html.dark[data-theme-skin="shazly"] .gold-gradient-text {
+  background: linear-gradient(125deg, #EAD6AD 0%, #C2A673 48%, #A58957 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
 }
 
-html.dark[data-theme-skin="shazly"] .gold-gradient-text {
-  background: linear-gradient(125deg, #E6D1A7 0%, #C2A673 48%, #A58957 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+html[data-theme-skin="shazly"] .gold-gradient-text::selection {
+  -webkit-text-fill-color: var(--text-primary);
+}
+
+html[data-theme-skin="shazly"] .text-gold-adaptive {
+  color: var(--gold-text);
+}
+
+html[data-theme-skin="shazly"] .divider-gold {
+  height: 1px;
+  background: linear-gradient(to left, transparent, var(--gold-line-strong), transparent);
 }
 
 /* Brand Primary & Outline Gold Buttons */
@@ -323,4 +344,62 @@ html[data-theme-skin="shazly"] .bg-brand-primary.text-white {
 
 html[data-theme-skin="shazly"] .bg-brand-primary.text-white:hover {
   filter: brightness(1.06);
+}
+
+/* Pure CSS Logo-Authentic Compass Loader Animations (Zero GSAP dependency for instant boot) */
+@keyframes shazly-wheel-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes shazly-star-calibrate {
+  0% {
+    transform: rotate(-52deg);
+  }
+  26% {
+    transform: rotate(28deg);
+  }
+  48% {
+    transform: rotate(-12deg);
+  }
+  66% {
+    transform: rotate(4deg);
+  }
+  80%,
+  92% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(-52deg);
+  }
+}
+
+@keyframes shazly-halo-breathe {
+  0%,
+  100% {
+    transform: scale(0.96);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.8;
+  }
+}
+
+.shazly-loader-wheel {
+  transform-origin: 0px 0px;
+  animation: shazly-wheel-rotate 18s linear infinite;
+}
+
+.shazly-loader-star {
+  transform-origin: 0px 0px;
+  animation: shazly-star-calibrate 2.5s cubic-bezier(0.34, 1.35, 0.64, 1) infinite;
+}
+
+.shazly-loader-halo {
+  animation: shazly-halo-breathe 2.5s ease-in-out infinite;
 }

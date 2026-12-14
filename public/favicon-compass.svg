@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <defs>
+    <mask id="fav-hub-hole">
+      <rect x="-100" y="-100" width="200" height="200" fill="white"/>
+      <circle cx="0" cy="0" r="5.8" fill="black"/>
+    </mask>
+    <radialGradient id="fav-bg-glow" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#1D1B16"/>
+      <stop offset="100%" stop-color="#0B0B0D"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Luxury Dark Charcoal Rounded Crest -->
+  <rect x="6" y="6" width="188" height="188" rx="44" fill="url(#fav-bg-glow)" stroke="#C2A673" stroke-width="5" stroke-opacity="0.55"/>
+
+  <!-- Exact Ornate 8-Point Nautical Compass Emblem from THE COMPASS IN ENGLISH Logo -->
+  <g transform="translate(100 100) scale(1.04)">
+    <!-- Triple Concentric Gold Wheel Rings -->
+    <circle cx="0" cy="0" r="60" stroke="#C2A673" stroke-width="8.5"/>
+    <circle cx="0" cy="0" r="45.5" stroke="#C2A673" stroke-width="3"/>
+    <circle cx="0" cy="0" r="37.5" stroke="#C2A673" stroke-width="2"/>
+
+    <!-- 32 Radial Beaded Ticks & 4 Diagonal Wheel Pins -->
+    <g>
+      <line x1="37.50" y1="0.00" x2="45.20" y2="0.00" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="36.78" y1="7.32" x2="44.33" y2="8.82" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="34.65" y1="14.35" x2="41.76" y2="17.30" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="31.18" y1="20.83" x2="37.58" y2="25.11" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="26.52" y1="26.52" x2="31.96" y2="31.96" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="20.83" y1="31.18" x2="25.11" y2="37.58" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="14.35" y1="34.65" x2="17.30" y2="41.76" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="7.32" y1="36.78" x2="8.82" y2="44.33" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="0.00" y1="37.50" x2="0.00" y2="45.20" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-7.32" y1="36.78" x2="-8.82" y2="44.33" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-14.35" y1="34.65" x2="-17.30" y2="41.76" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-20.83" y1="31.18" x2="-25.11" y2="37.58" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-26.52" y1="26.52" x2="-31.96" y2="31.96" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-31.18" y1="20.83" x2="-37.58" y2="25.11" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-34.65" y1="14.35" x2="-41.76" y2="17.30" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-36.78" y1="7.32" x2="-44.33" y2="8.82" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-37.50" y1="0.00" x2="-45.20" y2="0.00" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-36.78" y1="-7.32" x2="-44.33" y2="-8.82" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-34.65" y1="-14.35" x2="-41.76" y2="-17.30" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-31.18" y1="-20.83" x2="-37.58" y2="-25.11" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-26.52" y1="-26.52" x2="-31.96" y2="-31.96" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-20.83" y1="-31.18" x2="-25.11" y2="-37.58" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-14.35" y1="-34.65" x2="-17.30" y2="-41.76" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-7.32" y1="-36.78" x2="-8.82" y2="-44.33" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="-0.00" y1="-37.50" x2="-0.00" y2="-45.20" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="7.32" y1="-36.78" x2="8.82" y2="-44.33" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="14.35" y1="-34.65" x2="17.30" y2="-41.76" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="20.83" y1="-31.18" x2="25.11" y2="-37.58" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="26.52" y1="-26.52" x2="31.96" y2="-31.96" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="31.18" y1="-20.83" x2="37.58" y2="-25.11" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="34.65" y1="-14.35" x2="41.76" y2="-17.30" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <line x1="36.78" y1="-7.32" x2="44.33" y2="-8.82" stroke="#C2A673" stroke-width="2.4" stroke-linecap="round"/>
+      <g transform="rotate(45)"><path d="M -2.4 -58 L -1.15 -76 Q 0 -78.5 1.15 -76 L 2.4 -58 Z" fill="#C2A673"/></g>
+      <g transform="rotate(135)"><path d="M -2.4 -58 L -1.15 -76 Q 0 -78.5 1.15 -76 L 2.4 -58 Z" fill="#C2A673"/></g>
+      <g transform="rotate(225)"><path d="M -2.4 -58 L -1.15 -76 Q 0 -78.5 1.15 -76 L 2.4 -58 Z" fill="#C2A673"/></g>
+      <g transform="rotate(315)"><path d="M -2.4 -58 L -1.15 -76 Q 0 -78.5 1.15 -76 L 2.4 -58 Z" fill="#C2A673"/></g>
+    </g>
+
+    <!-- Carved 8-Point Nautical Star Rose + Hollow Center Hub -->
+    <g mask="url(#fav-hub-hole)">
+      <g transform="rotate(45)"><path fill-rule="evenodd" fill="#C2A673" d="M 0 -49 L 10.5 -10.5 L 0 0 L -10.5 -10.5 Z M 0 -34 L 4.4 -13 L -4.4 -13 Z"/></g>
+      <g transform="rotate(135)"><path fill-rule="evenodd" fill="#C2A673" d="M 0 -49 L 10.5 -10.5 L 0 0 L -10.5 -10.5 Z M 0 -34 L 4.4 -13 L -4.4 -13 Z"/></g>
+      <g transform="rotate(225)"><path fill-rule="evenodd" fill="#C2A673" d="M 0 -49 L 10.5 -10.5 L 0 0 L -10.5 -10.5 Z M 0 -34 L 4.4 -13 L -4.4 -13 Z"/></g>
+      <g transform="rotate(315)"><path fill-rule="evenodd" fill="#C2A673" d="M 0 -49 L 10.5 -10.5 L 0 0 L -10.5 -10.5 Z M 0 -34 L 4.4 -13 L -4.4 -13 Z"/></g>
+      <g transform="rotate(0)"><path fill-rule="evenodd" fill="#DCC496" d="M 0 -79 L 10.8 -13 L 0 0 L -10.8 -13 Z M 0 -48 L 4.2 -16 L -4.2 -16 Z"/></g>
+      <g transform="rotate(90)"><path fill-rule="evenodd" fill="#DCC496" d="M 0 -79 L 10.8 -13 L 0 0 L -10.8 -13 Z M 0 -48 L 4.2 -16 L -4.2 -16 Z"/></g>
+      <g transform="rotate(180)"><path fill-rule="evenodd" fill="#DCC496" d="M 0 -79 L 10.8 -13 L 0 0 L -10.8 -13 Z M 0 -48 L 4.2 -16 L -4.2 -16 Z"/></g>
+      <g transform="rotate(270)"><path fill-rule="evenodd" fill="#DCC496" d="M 0 -79 L 10.8 -13 L 0 0 L -10.8 -13 Z M 0 -48 L 4.2 -16 L -4.2 -16 Z"/></g>
+      <circle cx="0" cy="0" r="11.6" fill="#C2A673"/>
+    </g>
+  </g>
+</svg>

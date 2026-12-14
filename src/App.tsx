@@ -24,6 +24,7 @@ import { TeacherAssessmentsPage } from '@/modules/teacher/TeacherAssessmentsPage
 import { TeacherAccessCodesPage } from '@/modules/teacher/TeacherAccessCodesPage';
 import { TeacherStudentsPage } from '@/modules/teacher/TeacherStudentsPage';
 import { TeacherSettingsPage } from '@/modules/teacher/TeacherSettingsPage';
+import { ProfilePage } from '@/modules/profile/ProfilePage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -59,6 +60,7 @@ const AppRoutes: React.FC = () => {
         <Route index element={<StudentDashboardPage />} />
         <Route path="courses/:courseId" element={<CourseViewerPage />} />
         <Route path="results" element={<StudentResultsPage />} />
+        <Route path="profile" element={<ProfilePage />} />
       </Route>
 
       {/* Focused Fullscreen-Friendly Assessment Runner */}
@@ -86,6 +88,7 @@ const AppRoutes: React.FC = () => {
         <Route path="codes" element={<TeacherAccessCodesPage />} />
         <Route path="students" element={<TeacherStudentsPage />} />
         <Route path="settings" element={<TeacherSettingsPage />} />
+        <Route path="profile" element={<ProfilePage />} />
       </Route>
 
       {/* Catch-all Redirect */}

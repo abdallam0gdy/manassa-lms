@@ -2,10 +2,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { CompassLogoSVG } from '@/themes/shazly/components/CompassLogoSVG';
 
-export const SHAZLY_INTRO_STORAGE_KEY = 'shazly_intro_played';
+// In-memory per-page-load flag: plays on every fresh visit or hard refresh of `/`,
+// while skipping smoothly during in-app SPA navigation (e.g., `/login` -> `/`).
+let introPlayedInCurrentLoad = false;
+
+export function hasShazlyIntroPlayed(): boolean {
+  return introPlayedInCurrentLoad;
+}
 
 interface CompassIntroOverlayProps {
-  /** Whether the intro should auto-play once per browser session. */
+  /** Whether the intro should auto-play on fresh page load. */
   autoPlay: boolean;
   /** Fired once the intro finishes or is skipped so Hero entrance can start. */
   onComplete: () => void;
@@ -23,21 +29,16 @@ export const CompassIntroOverlay: React.FC<CompassIntroOverlayProps> = ({
 
   const [visible, setVisible] = useState<boolean>(() => {
     if (!autoPlay) return false;
-    try {
-      return sessionStorage.getItem(SHAZLY_INTRO_STORAGE_KEY) !== '1';
-    } catch {
-      return true;
-    }
+    return !introPlayedInCurrentLoad;
   });
 
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
   const markPlayed = () => {
-    try {
-      sessionStorage.setItem(SHAZLY_INTRO_STORAGE_KEY, '1');
-    } catch {
-      // Ignore storage access errors
+    introPlayedInCurrentLoad = true;
+    if (typeof window !== 'undefined') {
+      (window as Window & { __shazlyIntroPlayed?: boolean }).__shazlyIntroPlayed = true;
     }
   };
 

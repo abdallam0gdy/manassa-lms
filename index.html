@@ -4,16 +4,83 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>المنصة التعليمية</title>
+    <link id="app-favicon" rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap"
       rel="stylesheet"
     />
+    <style>
+      /* Critical pre-paint canvas rules to guarantee zero default-theme flash */
+      html[data-theme-skin="shazly"] {
+        background-color: #FAF8F4;
+        color: #121215;
+      }
+      html.dark[data-theme-skin="shazly"] {
+        background-color: #0B0B0D;
+        color: #F5F2EB;
+      }
+      html[data-theme-skin="shazly"] body {
+        background-color: #FAF8F4;
+        color: #121215;
+      }
+      html.dark[data-theme-skin="shazly"] body {
+        background-color: #0B0B0D;
+        color: #F5F2EB;
+      }
+    </style>
+    <script>
+      (function () {
+        try {
+          var root = document.documentElement;
+          var host = (window.location.hostname || '').toLowerCase();
+          var params = new URLSearchParams(window.location.search);
+          var urlSlug = (params.get('tenant') || '').trim().toLowerCase();
+          var sessionSlug = (sessionStorage.getItem('active_tenant_slug') || '').trim().toLowerCase();
+          var subSlug = host.endsWith('.localhost') ? host.slice(0, -'.localhost'.length) : '';
+          var envRaw = '%VITE_TENANT_SLUG%';
+          var envSlug = envRaw && envRaw.indexOf('%VITE_') !== 0 ? envRaw.trim().toLowerCase() : '';
+          var cachedSkin = (localStorage.getItem('manassa_last_theme_skin:' + host) || '').trim().toLowerCase();
+
+          var predictedSlug = urlSlug || sessionSlug || subSlug || envSlug;
+          var predictedSkin =
+            predictedSlug === 'shazly'
+              ? 'shazly'
+              : predictedSlug
+              ? 'default'
+              : cachedSkin || '';
+
+          if (predictedSkin) {
+            root.setAttribute('data-theme-skin', predictedSkin);
+          }
+
+          var savedMode = localStorage.getItem('manassa_color_mode');
+          var shouldBeDark =
+            savedMode === 'dark' ||
+            (savedMode !== 'light' &&
+              (predictedSkin === 'shazly' ||
+                (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)));
+
+          if (shouldBeDark) {
+            root.classList.add('dark');
+          } else {
+            root.classList.remove('dark');
+          }
+
+          if (predictedSkin === 'shazly') {
+            var link = document.getElementById('app-favicon');
+            if (link) link.setAttribute('href', '/favicon-compass.svg?v=2');
+            document.title = 'THE COMPASS IN ENGLISH - مستر الشاذلي';
+          }
+        } catch (e) {
+          // Ignore storage/script restrictions
+        }
+      })();
+    </script>
   </head>
   <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-cairo antialiased selection:bg-brand-primary/20 selection:text-brand-primary">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-
