@@ -1,0 +1,227 @@
+import React, { useState } from 'react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import {
+  Award,
+  BookOpen,
+  ExternalLink,
+  GraduationCap,
+  Home,
+  LogOut,
+  Menu,
+  Moon,
+  Sun,
+  X,
+} from 'lucide-react';
+import { useTenant } from '@/core/tenant/TenantProvider';
+import { useAuth } from '@/core/security/AuthProvider';
+import { useColorMode } from '@/core/hooks/useColorMode';
+import { getGradeLabel, getTrackLabel } from '@/core/utils/egyptianAcademic';
+
+export const StudentLayout: React.FC = () => {
+  const { tenant } = useTenant();
+  const { profile, signOut } = useAuth();
+  const { isDark, toggleMode } = useColorMode();
+  const navigate = useNavigate();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const navItems = [
+    { to: '/student', label: 'كورساتي والمحتوى', icon: BookOpen, end: true },
+    { to: '/student/results', label: 'نتائجي وامتحاناتي', icon: Award, end: false },
+  ];
+
+  const handleLogout = async () => {
+    await signOut();
+    navigate('/');
+  };
+
+  return (
+    <div className="min-h-screen flex bg-[#fafafa] dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100">
+      {/* Sleek Desktop Sidebar */}
+      <aside className="no-print hidden lg:flex lg:flex-col lg:w-72 bg-white dark:bg-[#111114] border-l border-zinc-200/80 dark:border-white/[0.08] shrink-0 sticky top-0 h-screen">
+        <div className="h-[72px] px-6 flex items-center gap-3 border-b border-zinc-100 dark:border-white/[0.06]">
+          {tenant.logo_url ? (
+            <img
+              src={tenant.logo_url}
+              alt={tenant.brand_name}
+              className="w-10 h-10 rounded-xl object-cover border border-zinc-200/80 dark:border-white/10 shrink-0"
+            />
+          ) : (
+            <div className="w-10 h-10 rounded-xl bg-brand-primary text-white flex items-center justify-center shrink-0 shadow-md shadow-brand-primary/20">
+              <GraduationCap className="w-5 h-5" />
+            </div>
+          )}
+          <div className="min-w-0">
+            <p className="font-extrabold tracking-tight text-sm text-zinc-900 dark:text-zinc-50 truncate">
+              {tenant.brand_name}
+            </p>
+            <p className="text-[11px] font-bold text-brand-primary">بوابة الطالب</p>
+          </div>
+        </div>
+
+        <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
+                    isActive
+                      ? 'bg-brand-primary/[0.09] text-brand-primary ring-1 ring-inset ring-brand-primary/20'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100/70 dark:hover:bg-white/[0.04]'
+                  }`
+                }
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{item.label}</span>
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        <div className="p-4 border-t border-zinc-100 dark:border-white/[0.06] space-y-2">
+          <Link
+            to="/"
+            className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-zinc-50 dark:bg-white/[0.04] hover:bg-zinc-100 dark:hover:bg-white/[0.08] text-xs font-bold text-zinc-700 dark:text-zinc-200 transition-colors"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Home className="w-3.5 h-3.5 text-zinc-400" />
+              <span>الصفحة الرئيسية</span>
+            </span>
+            <ExternalLink className="w-3.5 h-3.5 text-brand-primary" />
+          </Link>
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>تسجيل الخروج</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile Collapsible Drawer */}
+      {mobileMenuOpen && (
+        <div
+          className="no-print fixed inset-0 z-50 lg:hidden bg-black/60 backdrop-blur-sm"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <aside
+            className="w-72 h-full bg-white dark:bg-[#111114] border-l border-zinc-200/80 dark:border-white/[0.08] p-4 flex flex-col justify-between"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <div className="flex items-center justify-between pb-4 mb-4 border-b border-zinc-100 dark:border-white/[0.06]">
+                <span className="font-extrabold tracking-tight text-base text-zinc-900 dark:text-white">
+                  {tenant.brand_name}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-white/[0.06]"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <nav className="space-y-1.5">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={({ isActive }) =>
+                        `flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
+                          isActive
+                            ? 'bg-brand-primary/[0.09] text-brand-primary ring-1 ring-inset ring-brand-primary/20'
+                            : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-white/[0.04]'
+                        }`
+                      }
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </nav>
+            </div>
+
+            <div className="space-y-2 pt-4 border-t border-zinc-100 dark:border-white/[0.06]">
+              <Link
+                to="/"
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-zinc-100 dark:bg-white/[0.05] text-xs font-bold"
+              >
+                <span>الصفحة الرئيسية</span>
+                <ExternalLink className="w-3.5 h-3.5 text-brand-primary" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => void handleLogout()}
+                className="w-full flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>تسجيل الخروج</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content Area + Minimal Glass Topbar */}
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="no-print sticky top-0 z-30 h-16 bg-white/80 dark:bg-[#09090b]/80 backdrop-blur-xl border-b border-zinc-200/80 dark:border-white/[0.08] px-4 sm:px-8 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden p-2 rounded-xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#111114]"
+              aria-label="فتح القائمة"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
+              منصة الطالب التعليمية
+            </h2>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {profile && (
+              <div className="hidden sm:flex items-center gap-2.5 pl-3 border-l border-zinc-200/80 dark:border-white/[0.08]">
+                <div className="text-left">
+                  <p className="text-xs font-extrabold text-zinc-900 dark:text-zinc-50">
+                    {profile.full_name}
+                  </p>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {getGradeLabel(profile.grade_level, true)}
+                    {profile.academic_track
+                      ? ` • ${getTrackLabel(profile.academic_track, tenant.settings.academic_tracks)}`
+                      : ''}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={toggleMode}
+              className="w-9 h-9 rounded-full border border-zinc-200/80 dark:border-white/10 bg-zinc-100/70 dark:bg-white/[0.04] hover:border-brand-primary/50 flex items-center justify-center transition-colors"
+              aria-label="تبديل المظهر"
+            >
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+};
