@@ -1,18 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import {
   ClipboardCheck,
+  ExternalLink,
+  Globe,
   GraduationCap,
   Loader2,
   Palette,
   Plus,
   Save,
+  Search,
   Shield,
   Sparkles,
   Trash2,
 } from 'lucide-react';
 import { supabase } from '@/core/supabase';
 import { useTenant } from '@/core/tenant/TenantProvider';
-import type { AcademicTrackItem, GradeLevel } from '@/core/types/database';
+import type { AcademicTrackItem, GradeLevel, TenantSeoConfig } from '@/core/types/database';
 import { useToast } from '@/core/components/ToastProvider';
 
 const HEX_COLOR_REGEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -55,6 +58,26 @@ export const TeacherSettingsPage: React.FC = () => {
   );
   const [newTrackLabel, setNewTrackLabel] = useState('');
 
+  // SEO & AI Discovery Configuration
+  const [seoSiteUrl, setSeoSiteUrl] = useState(tenant.settings.seo?.site_url || '');
+  const [seoMetaTitle, setSeoMetaTitle] = useState(tenant.settings.seo?.meta_title || '');
+  const [seoMetaDescription, setSeoMetaDescription] = useState(
+    tenant.settings.seo?.meta_description || ''
+  );
+  const [seoSubjectName, setSeoSubjectName] = useState(tenant.settings.seo?.subject_name || '');
+  const [seoAlternateNames, setSeoAlternateNames] = useState(
+    tenant.settings.seo?.alternate_names || ''
+  );
+  const [seoCity, setSeoCity] = useState(tenant.settings.seo?.city || '');
+  const [seoAreas, setSeoAreas] = useState(tenant.settings.seo?.areas || '');
+  const [seoCenters, setSeoCenters] = useState(tenant.settings.seo?.centers || '');
+  const [seoTopics, setSeoTopics] = useState(tenant.settings.seo?.topics || '');
+  const [seoKeywords, setSeoKeywords] = useState(tenant.settings.seo?.keywords || '');
+  const [seoOgImageUrl, setSeoOgImageUrl] = useState(tenant.settings.seo?.og_image_url || '');
+  const [seoGoogleVerification, setSeoGoogleVerification] = useState(
+    tenant.settings.seo?.google_site_verification || ''
+  );
+
   const [saving, setSaving] = useState(false);
 
   // Sync local form if active tenant changes
@@ -75,6 +98,18 @@ export const TeacherSettingsPage: React.FC = () => {
     setYoutubeUrl(tenant.hero_config.youtube_url || '');
     setHighlightsText((tenant.hero_config.highlights || []).join('\n'));
     setTracks(tenant.settings.academic_tracks || []);
+    setSeoSiteUrl(tenant.settings.seo?.site_url || '');
+    setSeoMetaTitle(tenant.settings.seo?.meta_title || '');
+    setSeoMetaDescription(tenant.settings.seo?.meta_description || '');
+    setSeoSubjectName(tenant.settings.seo?.subject_name || '');
+    setSeoAlternateNames(tenant.settings.seo?.alternate_names || '');
+    setSeoCity(tenant.settings.seo?.city || '');
+    setSeoAreas(tenant.settings.seo?.areas || '');
+    setSeoCenters(tenant.settings.seo?.centers || '');
+    setSeoTopics(tenant.settings.seo?.topics || '');
+    setSeoKeywords(tenant.settings.seo?.keywords || '');
+    setSeoOgImageUrl(tenant.settings.seo?.og_image_url || '');
+    setSeoGoogleVerification(tenant.settings.seo?.google_site_verification || '');
   }, [tenant.id]);
 
   const handleAddTrack = () => {
@@ -165,11 +200,32 @@ export const TeacherSettingsPage: React.FC = () => {
           .filter(Boolean),
       };
 
+      // Extract raw verification token if teacher pasted the full <meta ... content="..."> tag
+      const rawVerify = seoGoogleVerification.trim();
+      const verifyMatch = rawVerify.match(/content=["']([^"']+)["']/i);
+      const cleanVerifyToken = (verifyMatch ? verifyMatch[1] : rawVerify).trim();
+
+      const updatedSeo: TenantSeoConfig = {
+        site_url: seoSiteUrl.trim().replace(/\/+$/, '') || undefined,
+        meta_title: seoMetaTitle.trim() || undefined,
+        meta_description: seoMetaDescription.trim() || undefined,
+        subject_name: seoSubjectName.trim() || undefined,
+        alternate_names: seoAlternateNames.trim() || undefined,
+        city: seoCity.trim() || undefined,
+        areas: seoAreas.trim() || undefined,
+        centers: seoCenters.trim() || undefined,
+        topics: seoTopics.trim() || undefined,
+        keywords: seoKeywords.trim() || undefined,
+        og_image_url: seoOgImageUrl.trim() || undefined,
+        google_site_verification: cleanVerifyToken || undefined,
+      };
+
       const updatedSettings = {
         ...tenant.settings,
         default_max_devices: safeMaxDevices,
         default_max_exam_attempts: safeMaxAttempts,
         academic_tracks: cleanedTracks,
+        seo: updatedSeo,
       };
 
       const cleanPrimary = primaryColor.trim();
@@ -633,6 +689,252 @@ export const TeacherSettingsPage: React.FC = () => {
               </div>
             ))
           )}
+        </div>
+      </section>
+
+      {/* 4. SEO & AI Search Discovery Settings (Google, Gemini, ChatGPT, WhatsApp Previews) */}
+      <section className="surface-card rounded-2xl p-6 space-y-5">
+        <div className="flex items-start gap-3">
+          <span className="w-10 h-10 rounded-xl bg-brand-primary/10 text-brand-primary ring-1 ring-inset ring-brand-primary/20 flex items-center justify-center shrink-0 mt-0.5">
+            <Globe className="w-5 h-5" />
+          </span>
+          <div>
+            <h2 className="text-base font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
+              محركات البحث والذكاء الاصطناعي (SEO & AI Discovery)
+            </h2>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+              تحكم في كيفية ظهور منصتك في نتائج بحث جوجل، معاينات روابط واتساب وفيسبوك، وإجابات
+              ChatGPT وGemini (يتم تحديث ملفات sitemap.xml وllms.txt تلقائياً).
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+              الرابط الرسمي للمنصة (Site URL لـ Sitemap و Google)
+            </label>
+            <input
+              type="url"
+              dir="ltr"
+              placeholder="https://elshazly.pages.dev"
+              value={seoSiteUrl}
+              onChange={(e) => setSeoSiteUrl(e.target.value)}
+              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-left font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+              عنوان الظهور في جوجل (SEO Title - اختياري)
+            </label>
+            <input
+              type="text"
+              placeholder={brandName || 'منصة مستر ... للثانوية العامة'}
+              value={seoMetaTitle}
+              onChange={(e) => setSeoMetaTitle(e.target.value)}
+              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+              اسم المادة الدراسية (لـ Schema & AI)
+            </label>
+            <input
+              type="text"
+              placeholder="مثال: اللغة الإنجليزية أو الفيزياء"
+              value={seoSubjectName}
+              onChange={(e) => setSeoSubjectName(e.target.value)}
+              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+            الوصف التعريفي لمحركات البحث وواتساب (Meta Description)
+          </label>
+          <textarea
+            rows={2}
+            placeholder={
+              bio ||
+              'المنصة التعليمية الرسمية لطلاب الثانوية العامة والبكالوريا المصرية — محاضرات، مذكرات، وامتحانات إلكترونية.'
+            }
+            value={seoMetaDescription}
+            onChange={(e) => setSeoMetaDescription(e.target.value)}
+            className="w-full rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+          />
+          <p className="text-[11px] text-zinc-400 mt-1 tabular-nums">
+            الطول المثالي للوصف بين 110 و 160 حرفاً (الحالي:{' '}
+            {(seoMetaDescription.trim() || bio.trim()).length} حرف)
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+              الأسماء البديلة للمعلم / المنصة (للتمييز في الذكاء الاصطناعي)
+            </label>
+            <input
+              type="text"
+              placeholder="مستر محمد الشاذلي، Mohamed Elshazly، البوصلة..."
+              value={seoAlternateNames}
+              onChange={(e) => setSeoAlternateNames(e.target.value)}
+              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+              المحافظة / المدينة الرئيسية
+            </label>
+            <input
+              type="text"
+              placeholder="مثال: الإسكندرية"
+              value={seoCity}
+              onChange={(e) => setSeoCity(e.target.value)}
+              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+              رابط صورة المشاركة (OG Image لواتساب وفيسبوك)
+            </label>
+            <input
+              type="url"
+              dir="ltr"
+              placeholder="https://.../banner-1200x630.webp"
+              value={seoOgImageUrl}
+              onChange={(e) => setSeoOgImageUrl(e.target.value)}
+              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-left text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+              المناطق المخدومة (مفصولة بفاصلة)
+            </label>
+            <input
+              type="text"
+              placeholder="العجمي، البيطاش، الهانوفيل، الدخيلة، أبو يوسف، أونلاين لمصر كلها"
+              value={seoAreas}
+              onChange={(e) => setSeoAreas(e.target.value)}
+              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+              السناتر التعليمية (اختياري)
+            </label>
+            <input
+              type="text"
+              placeholder="سنتر أطلس التعليمي (الهانوفيل)، سنتر كاسيل (الدخيلة)"
+              value={seoCenters}
+              onChange={(e) => setSeoCenters(e.target.value)}
+              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+            موضوعات ومهارات المنهج (تُحقن في Schema و llms.txt لموديلات الذكاء الاصطناعي)
+          </label>
+          <textarea
+            rows={2}
+            placeholder="قواعد اللغة الإنجليزية Grammar، الكلمات Vocabulary، قطعة الفهم، الترجمة، كتابة المقال، القصة، الأزمنة، الأفعال الناقصة Modal Verbs..."
+            value={seoTopics}
+            onChange={(e) => setSeoTopics(e.target.value)}
+            className="w-full rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+            كلمات البحث والمفاتيح المستهدفة (Keywords — من أبسط كلمة لأطول عبارة، مفصولة بفاصلة)
+          </label>
+          <textarea
+            rows={3}
+            placeholder="انجليزي، مستر محمد الشاذلي، THE COMPASS IN ENGLISH، شرح انجليزي تالتة ثانوي الإسكندرية..."
+            value={seoKeywords}
+            onChange={(e) => setSeoKeywords(e.target.value)}
+            className="w-full rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+            كود توثيق Google Search Console (اختياري)
+          </label>
+          <input
+            type="text"
+            dir="ltr"
+            placeholder="يمكنك لصق قيمة content فقط أو وسم <meta name='google-site-verification' ...>"
+            value={seoGoogleVerification}
+            onChange={(e) => setSeoGoogleVerification(e.target.value)}
+            className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-left font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+          />
+        </div>
+
+        {/* Live Google Snippet Preview & Discovery Endpoints */}
+        <div className="rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-zinc-900/50 p-4 space-y-3">
+          <div className="flex items-center gap-1.5 text-[11px] font-extrabold text-zinc-500 dark:text-zinc-400">
+            <Search className="w-3.5 h-3.5 text-brand-primary" />
+            <span>معاينة نتيجة البحث في Google:</span>
+          </div>
+          <div className="space-y-1">
+            <p dir="ltr" className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 text-right truncate">
+              {tenant.custom_domain
+                ? `https://${tenant.custom_domain}/`
+                : seoSiteUrl.trim()
+                ? `${seoSiteUrl.trim().replace(/\/+$/, '')}/`
+                : `${window.location.origin}/`}
+            </p>
+            <p className="text-sm sm:text-base font-extrabold text-sky-700 dark:text-sky-400 leading-snug">
+              {seoMetaTitle.trim() ||
+                (teacherTitle.trim()
+                  ? `${brandName || 'اسم المنصة'} | ${teacherTitle.trim()}`
+                  : brandName || 'اسم المنصة')}
+            </p>
+            <p className="text-xs text-zinc-600 dark:text-zinc-300 line-clamp-2 leading-relaxed">
+              {seoMetaDescription.trim() ||
+                bio.trim() ||
+                headline.trim() ||
+                'المنصة التعليمية الرسمية لطلاب الثانوية العامة والبكالوريا المصرية.'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-200/70 dark:border-white/[0.06]">
+            <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
+              روابط الفهرسة التلقائية:
+            </span>
+            {['/sitemap.xml', '/robots.txt', '/llms.txt'].map((path) => {
+              const isBareLocalhost =
+                window.location.hostname === 'localhost' ||
+                window.location.hostname === '127.0.0.1';
+              const href = isBareLocalhost
+                ? `${path}?tenant=${encodeURIComponent(tenant.slug)}`
+                : path;
+              return (
+                <a
+                  key={path}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  dir="ltr"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 hover:border-brand-primary/50 font-mono text-[11px] font-bold text-zinc-700 dark:text-zinc-200 transition-colors"
+                >
+                  <span>{path}</span>
+                  <ExternalLink className="w-3 h-3 text-brand-primary" />
+                </a>
+              );
+            })}
+          </div>
         </div>
       </section>
 

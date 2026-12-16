@@ -18,6 +18,7 @@ import {
 import { supabase } from '@/core/supabase';
 import { useTenant } from '@/core/tenant/TenantProvider';
 import { useAuth } from '@/core/security/AuthProvider';
+import { resolveTenantCanonicalOrigin, usePageSeo } from '@/core/hooks/usePageSeo';
 import type {
   EducationType,
   GradeLevel,
@@ -37,6 +38,21 @@ import ThemeShell from '@/themes/default/ThemeShell';
 export const LandingPage: React.FC = () => {
   const { tenant } = useTenant();
   const { isAuthenticated, isStaff } = useAuth();
+
+  usePageSeo({
+    title:
+      tenant.settings.seo?.meta_title?.trim() ||
+      (tenant.hero_config.teacher_title
+        ? `${tenant.brand_name} | ${tenant.hero_config.teacher_title}`
+        : tenant.brand_name),
+    description:
+      tenant.settings.seo?.meta_description?.trim() ||
+      tenant.hero_config.bio?.trim() ||
+      tenant.hero_config.headline?.trim(),
+    canonicalOrigin: resolveTenantCanonicalOrigin(tenant),
+    canonicalPath: '/',
+    noindex: false,
+  });
 
   const [selectedGrade, setSelectedGrade] = useState<GradeLevel | 'all'>('all');
   const [selectedEduType, setSelectedEduType] = useState<EducationType | 'all'>('all');
@@ -588,7 +604,7 @@ export const LandingPage: React.FC = () => {
                           ? '/teacher/courses'
                           : isAuthenticated
                           ? `/student/courses/${course.id}`
-                          : '/login'
+                          : `/course/${course.id}`
                       }
                       className="w-full inline-flex items-center justify-center gap-2 px-4 h-10 rounded-xl bg-brand-primary text-white text-xs sm:text-sm font-bold hover:opacity-95 transition-opacity"
                     >
@@ -597,7 +613,7 @@ export const LandingPage: React.FC = () => {
                           ? 'إدارة محتوى الكورس'
                           : isAuthenticated
                           ? 'عرض محتوى الكورس'
-                          : 'سجل دخولك للاشتراك'}
+                          : 'استعرض تفاصيل الكورس'}
                       </span>
                       <ArrowLeft className="w-4 h-4" />
                     </Link>

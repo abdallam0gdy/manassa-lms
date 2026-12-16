@@ -15,11 +15,27 @@ export interface AcademicTrackItem {
   active: boolean;
 }
 
+export interface TenantSeoConfig {
+  site_url?: string;
+  meta_title?: string;
+  meta_description?: string;
+  keywords?: string;
+  og_image_url?: string;
+  google_site_verification?: string;
+  subject_name?: string;
+  alternate_names?: string;
+  city?: string;
+  areas?: string;
+  centers?: string;
+  topics?: string;
+}
+
 export interface TenantSettings {
   default_max_devices: number;
   default_max_exam_attempts?: number;
   is_multi_teacher: boolean;
   academic_tracks: AcademicTrackItem[];
+  seo?: TenantSeoConfig;
 }
 
 export interface TenantFeatures {
@@ -103,6 +119,45 @@ export interface PublicCourseCatalogItem extends Course {
   lessons_count: number;
   assessments_count: number;
   has_free_preview: boolean;
+}
+
+export interface PublicCoursePreviewLesson {
+  id: string;
+  section_title: string | null;
+  title: string;
+  description: string | null;
+  order_index: number;
+  is_free_preview: boolean;
+  has_pdf: boolean;
+  has_prerequisite: boolean;
+}
+
+export interface PublicCoursePreviewAssessment {
+  id: string;
+  lesson_id: string | null;
+  type: AssessmentType;
+  title: string;
+  description: string | null;
+  duration_minutes: number | null;
+  order_index: number;
+}
+
+export interface PublicCoursePreviewData {
+  course: {
+    id: string;
+    tenant_id: string;
+    title: string;
+    description: string | null;
+    thumbnail_url: string | null;
+    grade_level: GradeLevel;
+    education_type: EducationType | null;
+    academic_track: string | null;
+    price: number;
+    order_index: number;
+    created_at: string;
+  };
+  lessons: PublicCoursePreviewLesson[];
+  assessments: PublicCoursePreviewAssessment[];
 }
 
 export interface Lesson {

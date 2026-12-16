@@ -71,7 +71,9 @@
           if (predictedSkin === 'shazly') {
             var link = document.getElementById('app-favicon');
             if (link) link.setAttribute('href', '/favicon-compass.svg?v=2');
-            document.title = 'THE COMPASS IN ENGLISH - مستر الشاذلي';
+            if (!document.title || document.title === 'المنصة التعليمية') {
+              document.title = 'THE COMPASS IN ENGLISH - مستر الشاذلي';
+            }
           }
         } catch (e) {
           // Ignore storage/script restrictions

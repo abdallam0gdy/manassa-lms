@@ -16,6 +16,7 @@ import {
 import { supabase } from '@/core/supabase';
 import { useTenant } from '@/core/tenant/TenantProvider';
 import { useAuth } from '@/core/security/AuthProvider';
+import { resolveTenantCanonicalOrigin, usePageSeo } from '@/core/hooks/usePageSeo';
 import type {
   EducationType,
   GradeLevel,
@@ -218,6 +219,16 @@ const ShazlyLandingContent: React.FC = () => {
   const heroBio =
     hero.bio ||
     `مع ${teacherName}، تتحول اللغة الإنجليزية من مادة حفظٍ مشتتة إلى خريطة ذهنية دقيقة الإحداثيات — فهم عميق للقواعد، تدريب منهجي على التقييم الحديث، ومسار واضح نحو الدرجة النهائية.`;
+
+  usePageSeo({
+    title:
+      tenant.settings.seo?.meta_title?.trim() ||
+      (hero.teacher_title ? `${tenant.brand_name} | ${hero.teacher_title}` : tenant.brand_name),
+    description: tenant.settings.seo?.meta_description?.trim() || heroBio,
+    canonicalOrigin: resolveTenantCanonicalOrigin(tenant),
+    canonicalPath: '/',
+    noindex: false,
+  });
 
   const heroHighlights = Array.isArray(hero.highlights)
     ? hero.highlights.map((h) => h.trim()).filter(Boolean).slice(0, 3)
@@ -1396,7 +1407,7 @@ const ShazlyLandingContent: React.FC = () => {
                   const isFeatured = course.grade_level === '3sec';
                   const courseHref = isAuthenticated
                     ? `/student/courses/${course.id}`
-                    : '/register';
+                    : `/course/${course.id}`;
 
                   return (
                     <article

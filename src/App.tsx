@@ -10,6 +10,7 @@ import { ProtectedRoute } from '@/core/security/ProtectedRoute';
 
 import { LoginPage } from '@/modules/auth/LoginPage';
 import { RegisterPage } from '@/modules/auth/RegisterPage';
+import { PublicCoursePreviewPage } from '@/modules/courses/PublicCoursePreviewPage';
 import { ExamRunnerPage } from '@/modules/assessments/ExamRunnerPage';
 
 import { StudentLayout } from '@/modules/student/StudentLayout';
@@ -43,6 +44,9 @@ const AppRoutes: React.FC = () => {
     <Routes>
       {/* Public Lazy-Loaded Tenant Theme Landing Page */}
       <Route path="/" element={<LazyThemeLandingPage themeKey={tenant.theme_key} />} />
+
+      {/* Public SEO-Indexable Course Syllabus Preview (Metadata only — ZERO video_id/pdf_url) */}
+      <Route path="/course/:courseId" element={<PublicCoursePreviewPage />} />
 
       {/* Phone + Password Authentication */}
       <Route path="/login" element={<LoginPage />} />

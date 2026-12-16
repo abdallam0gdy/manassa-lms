@@ -36,6 +36,10 @@ function normalizeTenantRecord(raw: Record<string, unknown>): Tenant {
     academic_tracks: Array.isArray(rawSettings.academic_tracks)
       ? rawSettings.academic_tracks
       : DEFAULT_ACADEMIC_TRACKS,
+    seo:
+      rawSettings.seo && typeof rawSettings.seo === 'object'
+        ? rawSettings.seo
+        : undefined,
   };
 
   const features: TenantFeatures = {
@@ -94,7 +98,7 @@ function applyTenantBranding(tenant: Tenant): void {
   root.style.setProperty('--color-primary-rgb', hexToRgbChannels(tenant.primary_color, '2 132 199'));
   root.style.setProperty('--color-secondary', tenant.secondary_color);
   root.style.setProperty('--color-secondary-rgb', hexToRgbChannels(tenant.secondary_color, '15 23 42'));
-  document.title = tenant.brand_name;
+  document.title = tenant.settings.seo?.meta_title?.trim() || tenant.brand_name;
   applyTenantFavicon(tenant);
 
   try {
