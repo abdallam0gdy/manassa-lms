@@ -88,7 +88,7 @@ export async function onRequest(context: CfEventContext): Promise<Response> {
     'Disallow: /teacher/',
     '',
     `Sitemap: ${origin}/sitemap.xml`,
-    `Agentmap: ${origin}/.well-known/ard.json`,
+    `# Agentic Resource Discovery (ARD): ${origin}/.well-known/ard.json`,
     `# AI Knowledge Summary: ${origin}/llms.txt`,
     '',
   ];
