@@ -62,11 +62,6 @@ export const LoginPage: React.FC = () => {
       return;
     }
 
-    if (isTurnstileEnabled && !turnstileToken) {
-      setErrorMsg('يرجى انتظار اكتمال التحقق أولاً');
-      return;
-    }
-
     setSubmitting(true);
     try {
       if (isTurnstileEnabled) {

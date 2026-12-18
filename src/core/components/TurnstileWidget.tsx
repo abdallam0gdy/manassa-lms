@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { useColorMode } from '@/core/hooks/useColorMode';
 
 declare global {
@@ -10,9 +11,12 @@ declare global {
           sitekey: string;
           theme?: 'light' | 'dark' | 'auto';
           language?: string;
+          appearance?: 'always' | 'execute' | 'interaction-only';
           callback?: (token: string) => void;
           'expired-callback'?: () => void;
-          'error-callback'?: () => void;
+          'error-callback'?: (errorCode?: string) => void;
+          'before-interactive-callback'?: () => void;
+          'after-interactive-callback'?: () => void;
         }
       ) => string;
       reset: (widgetId?: string) => void;
@@ -26,6 +30,15 @@ const TURNSTILE_SCRIPT_SRC =
   'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
 export const isTurnstileEnabled = Boolean(TURNSTILE_SITE_KEY);
+
+function isLocalViteDev(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return (
+    (host === 'localhost' || host === '127.0.0.1' || host.endsWith('.localhost')) &&
+    window.location.port === '5173'
+  );
+}
 
 let turnstileScriptPromise: Promise<void> | null = null;
 
@@ -46,7 +59,7 @@ function loadTurnstileScript(): Promise<void> {
       existing.addEventListener('load', () => resolve(), { once: true });
       existing.addEventListener(
         'error',
-        () => reject(new Error('تعذر تحميل أداة التحقق الأمني')),
+        () => reject(new Error('تعذر تحميل التحقق الأمني، يرجى تحديث الصفحة')),
         { once: true }
       );
       return;
@@ -60,7 +73,7 @@ function loadTurnstileScript(): Promise<void> {
     script.onload = () => resolve();
     script.onerror = () => {
       turnstileScriptPromise = null;
-      reject(new Error('تعذر تحميل أداة التحقق، يرجى تحديث الصفحة'));
+      reject(new Error('تعذر تحميل التحقق الأمني، يرجى تحديث الصفحة'));
     };
     document.head.appendChild(script);
   });
@@ -69,13 +82,17 @@ function loadTurnstileScript(): Promise<void> {
 }
 
 /**
- * Verifies a Cloudflare Turnstile token on our Edge Function (/api/auth/verify-turnstile).
- * No-op when VITE_TURNSTILE_SITE_KEY is not configured.
+ * Verifies a Turnstile token on our Edge Function (/api/auth/verify-turnstile).
+ * No-op when VITE_TURNSTILE_SITE_KEY is not configured or on local `vite dev` without Pages Functions.
  */
 export async function verifyTurnstileTokenOnEdge(
   token: string | null
 ): Promise<{ ok: boolean; error?: string }> {
   if (!isTurnstileEnabled) {
+    return { ok: true };
+  }
+
+  if (isLocalViteDev() && !token) {
     return { ok: true };
   }
 
@@ -93,13 +110,7 @@ export async function verifyTurnstileTokenOnEdge(
       body: JSON.stringify({ token }),
     });
 
-    // Plain local `vite dev` does not mount Cloudflare Pages Functions
-    if (
-      response.status === 404 &&
-      typeof window !== 'undefined' &&
-      (window.location.hostname === 'localhost' ||
-        window.location.hostname.endsWith('.localhost'))
-    ) {
+    if (response.status === 404 && isLocalViteDev()) {
       return { ok: true };
     }
 
@@ -111,8 +122,7 @@ export async function verifyTurnstileTokenOnEdge(
     if (!response.ok || !payload?.success) {
       return {
         ok: false,
-        error:
-          payload?.error || 'فشل التحقق الأمني، يرجى إعادة المحاولة.',
+        error: payload?.error || 'فشل التحقق، يرجى المحاولة مرة أخرى.',
       };
     }
 
@@ -120,7 +130,7 @@ export async function verifyTurnstileTokenOnEdge(
   } catch {
     return {
       ok: false,
-      error: 'تعذر الاتصال بخادم التحقق الأمني، يرجى المحاولة مرة أخرى.',
+      error: 'تعذر الاتصال بالخادم، يرجى المحاولة مرة أخرى.',
     };
   }
 }
@@ -138,7 +148,9 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
   const onTokenRef = useRef(onToken);
+  const [needsInteraction, setNeedsInteraction] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [manualRetry, setManualRetry] = useState(0);
 
   useEffect(() => {
     onTokenRef.current = onToken;
@@ -149,6 +161,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
 
     let cancelled = false;
     setLoadError(null);
+    setNeedsInteraction(false);
 
     loadTurnstileScript()
       .then(() => {
@@ -158,23 +171,55 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
           sitekey: TURNSTILE_SITE_KEY,
           theme: mode,
           language: 'ar',
+          // Completely hidden (0px) when invisible/passing silently; only revealed if challenge requires user interaction
+          appearance: 'interaction-only',
           callback: (token: string) => {
-            if (!cancelled) onTokenRef.current(token);
+            if (!cancelled) {
+              setNeedsInteraction(false);
+              setLoadError(null);
+              onTokenRef.current(token);
+            }
+          },
+          'before-interactive-callback': () => {
+            if (!cancelled) {
+              setNeedsInteraction(true);
+            }
+          },
+          'after-interactive-callback': () => {
+            if (!cancelled) {
+              setNeedsInteraction(false);
+            }
           },
           'expired-callback': () => {
-            if (!cancelled) onTokenRef.current(null);
+            if (!cancelled) {
+              onTokenRef.current(null);
+              if (widgetIdRef.current && window.turnstile) {
+                try {
+                  window.turnstile.reset(widgetIdRef.current);
+                } catch {
+                  // Ignore silent refresh error
+                }
+              }
+            }
           },
           'error-callback': () => {
-            if (!cancelled) onTokenRef.current(null);
+            if (!cancelled) {
+              onTokenRef.current(null);
+              if (!isLocalViteDev()) {
+                setLoadError('تعذر إتمام التحقق، يرجى المحاولة مرة أخرى');
+              }
+            }
           },
         });
       })
       .catch((err) => {
         if (!cancelled) {
-          setLoadError(
-            err instanceof Error ? err.message : 'تعذر تحميل أداة التحقق الأمني'
-          );
           onTokenRef.current(null);
+          if (!isLocalViteDev()) {
+            setLoadError(
+              err instanceof Error ? err.message : 'تعذر تحميل التحقق الأمني، يرجى تحديث الصفحة'
+            );
+          }
         }
       });
 
@@ -189,7 +234,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
         widgetIdRef.current = null;
       }
     };
-  }, [mode]);
+  }, [mode, manualRetry]);
 
   useEffect(() => {
     if (!isTurnstileEnabled || resetTrigger === 0) return;
@@ -205,15 +250,31 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
 
   if (!isTurnstileEnabled) return null;
 
+  const isVisible = needsInteraction || Boolean(loadError);
+
   return (
-    <div className="flex flex-col items-center justify-center gap-1.5 py-0.5">
-      <div ref={containerRef} className="min-h-[65px] flex items-center justify-center" />
+    <div
+      aria-hidden={!isVisible}
+      className={
+        isVisible
+          ? 'flex flex-col items-center justify-center gap-2 pt-1'
+          : '!mt-0 h-0 overflow-hidden opacity-0 pointer-events-none'
+      }
+    >
+      <div ref={containerRef} className="flex items-center justify-center" />
       {loadError && (
-        <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 text-center">
-          {loadError}
-        </p>
+        <div className="flex items-center justify-center gap-2 text-[11px] font-bold text-rose-600 dark:text-rose-400">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => setManualRetry((n) => n + 1)}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300"
+          >
+            <RefreshCw className="w-3 h-3" />
+            <span>إعادة المحاولة</span>
+          </button>
+        </div>
       )}
     </div>
   );
 };
-
