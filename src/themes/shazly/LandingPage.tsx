@@ -254,27 +254,43 @@ const ShazlyLandingContent: React.FC = () => {
 
     const ctx = gsap.context(() => {
       const isCompact = window.innerWidth < 768;
+      if (isCompact) {
+        // Keep Hero immediately visible (opacity: 1) on mobile for instant LCP (< 2s)
+        gsap.fromTo(
+          '.hero-stagger',
+          { y: 10 },
+          {
+            y: 0,
+            duration: 0.32,
+            stagger: 0.04,
+            ease: 'power2.out',
+            clearProps: 'transform',
+          }
+        );
+        return;
+      }
+
       gsap.fromTo(
         '.hero-stagger',
-        { y: isCompact ? 16 : 28, opacity: isCompact ? 0.15 : 0 },
+        { y: 28, opacity: 0 },
         {
           y: 0,
           opacity: 1,
-          duration: isCompact ? 0.42 : 0.7,
-          stagger: isCompact ? 0.05 : 0.08,
+          duration: 0.7,
+          stagger: 0.08,
           ease: 'power3.out',
           clearProps: 'transform',
         }
       );
       gsap.fromTo(
         '.hero-card-reveal',
-        { y: isCompact ? 20 : 36, scale: 0.96, opacity: isCompact ? 0.2 : 0 },
+        { y: 36, scale: 0.96, opacity: 0 },
         {
           y: 0,
           scale: 1,
           opacity: 1,
-          duration: isCompact ? 0.5 : 0.85,
-          delay: isCompact ? 0.05 : 0.12,
+          duration: 0.85,
+          delay: 0.12,
           ease: 'power3.out',
           clearProps: 'transform',
         }
