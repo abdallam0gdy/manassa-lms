@@ -62,8 +62,11 @@ export async function onRequest(context: CfEventContext): Promise<Response> {
     return Response.redirect(redirectTarget, 301);
   }
 
-  // 2. Let dedicated discovery endpoints (/robots.txt, /sitemap.xml, /llms.txt) render directly
-  if (DEDICATED_DISCOVERY_PATHS.has(pathname)) {
+  // 2. Let dedicated discovery endpoints & Google Search Console HTML verification files pass untouched
+  if (
+    DEDICATED_DISCOVERY_PATHS.has(pathname) ||
+    /^\/google[a-f0-9]+\.html$/i.test(pathname)
+  ) {
     return context.next();
   }
 

@@ -55,6 +55,8 @@
       ],
       "seo": {
         "site_url": "https://elshazly.pages.dev",
+        "og_image_url": "https://elshazly.pages.dev/og-shazly.png",
+        "google_site_verification": "MwZ2qFtOgoBxp1xmpcAoRINDRaRZM_mEnuWxGU0pdzI",
         "subject_name": "اللغة الإنجليزية",
         "meta_title": "THE COMPASS IN ENGLISH | منصة مستر محمد الشاذلي للغة الإنجليزية — الثانوية العامة بالإسكندرية وأونلاين",
         "meta_description": "المنصة الرسمية لمستر محمد الشاذلي (THE COMPASS IN ENGLISH) لشرح اللغة الإنجليزية للثانوية العامة والبكالوريا المصرية (أولى وتانية وتالتة ثانوي) بالإسكندرية (العجمي، البيطاش، الهانوفيل، الدخيلة، أبو يوسف — سنتر أطلس وكاسيل) وأونلاين لجميع محافظات مصر: شرح جرامر، كلمات، قطعة، ترجمة، مقال، قصة، مذكرات PDF، وامتحانات إلكترونية.",

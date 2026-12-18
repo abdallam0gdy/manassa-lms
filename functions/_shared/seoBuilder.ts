@@ -80,7 +80,7 @@ export function resolveOgImage(
     if (isAbsoluteHttpUrl(candidate)) return candidate.trim();
   }
   return tenant.theme_key === 'shazly'
-    ? `${origin}/favicon-compass.svg`
+    ? `${origin}/og-shazly.png`
     : `${origin}/favicon.svg`;
 }
 
@@ -626,6 +626,14 @@ export function renderHeadInjectionHtml(payload: PageSeoPayload): string {
     `<meta property="og:description" content="${escapeHtml(payload.description)}" />`,
     `<meta property="og:url" content="${escapeHtml(payload.canonicalUrl)}" />`,
     `<meta property="og:image" content="${escapeHtml(payload.ogImage)}" />`,
+    ...(payload.ogImage.endsWith('/og-shazly.png')
+      ? [
+          `<meta property="og:image:type" content="image/png" />`,
+          `<meta property="og:image:width" content="1200" />`,
+          `<meta property="og:image:height" content="630" />`,
+          `<meta property="og:image:alt" content="${escapeHtml(payload.siteName)}" />`,
+        ]
+      : []),
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${escapeHtml(payload.title)}" />`,
     `<meta name="twitter:description" content="${escapeHtml(payload.description)}" />`,

@@ -3,6 +3,7 @@
   "include": ["/*"],
   "exclude": [
     "/assets/*",
+    "/google*.html",
     "/*.webp",
     "/*.png",
     "/*.jpg",
