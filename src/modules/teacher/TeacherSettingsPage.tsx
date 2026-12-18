@@ -64,6 +64,10 @@ export const TeacherSettingsPage: React.FC = () => {
   const [seoMetaDescription, setSeoMetaDescription] = useState(
     tenant.settings.seo?.meta_description || ''
   );
+  const [seoOgTitle, setSeoOgTitle] = useState(tenant.settings.seo?.og_title || '');
+  const [seoOgDescription, setSeoOgDescription] = useState(
+    tenant.settings.seo?.og_description || ''
+  );
   const [seoSubjectName, setSeoSubjectName] = useState(tenant.settings.seo?.subject_name || '');
   const [seoAlternateNames, setSeoAlternateNames] = useState(
     tenant.settings.seo?.alternate_names || ''
@@ -101,6 +105,8 @@ export const TeacherSettingsPage: React.FC = () => {
     setSeoSiteUrl(tenant.settings.seo?.site_url || '');
     setSeoMetaTitle(tenant.settings.seo?.meta_title || '');
     setSeoMetaDescription(tenant.settings.seo?.meta_description || '');
+    setSeoOgTitle(tenant.settings.seo?.og_title || '');
+    setSeoOgDescription(tenant.settings.seo?.og_description || '');
     setSeoSubjectName(tenant.settings.seo?.subject_name || '');
     setSeoAlternateNames(tenant.settings.seo?.alternate_names || '');
     setSeoCity(tenant.settings.seo?.city || '');
@@ -209,6 +215,8 @@ export const TeacherSettingsPage: React.FC = () => {
         site_url: seoSiteUrl.trim().replace(/\/+$/, '') || undefined,
         meta_title: seoMetaTitle.trim() || undefined,
         meta_description: seoMetaDescription.trim() || undefined,
+        og_title: seoOgTitle.trim() || undefined,
+        og_description: seoOgDescription.trim() || undefined,
         subject_name: seoSubjectName.trim() || undefined,
         alternate_names: seoAlternateNames.trim() || undefined,
         city: seoCity.trim() || undefined,
@@ -769,6 +777,34 @@ export const TeacherSettingsPage: React.FC = () => {
             الطول المثالي للوصف بين 110 و 160 حرفاً (الحالي:{' '}
             {(seoMetaDescription.trim() || bio.trim()).length} حرف)
           </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+              عنوان كارت واتساب وفيسبوك المختصر (OG Title — يفضّل سطر واحد)
+            </label>
+            <input
+              type="text"
+              placeholder="مثال: مستر محمد الشاذلي | THE COMPASS"
+              value={seoOgTitle}
+              onChange={(e) => setSeoOgTitle(e.target.value)}
+              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+              وصف كارت واتساب المختصر (OG Description — 70 إلى 90 حرفاً)
+            </label>
+            <input
+              type="text"
+              placeholder="بوصلتك للدرجة النهائية في الإنجليزية — الثانوية العامة والبكالوريا المصرية."
+              value={seoOgDescription}
+              onChange={(e) => setSeoOgDescription(e.target.value)}
+              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+            />
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

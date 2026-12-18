@@ -18,7 +18,11 @@ import {
  * (Gemini, ChatGPT Search, Claude, Perplexity) accurately understand & recommend
  * each teacher's platform and courses.
  */
-export async function onRequestGet(context: CfEventContext): Promise<Response> {
+export async function onRequest(context: CfEventContext): Promise<Response> {
+  const method = context.request.method.toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD') {
+    return new Response('Method Not Allowed', { status: 405 });
+  }
   const url = new URL(context.request.url);
   const tenant =
     (context.data.edgeTenant as EdgeTenant | null | undefined) ??
@@ -134,11 +138,12 @@ export async function onRequestGet(context: CfEventContext): Promise<Response> {
   }
   lines.push('');
 
-  return new Response(lines.join('\n'), {
+  return new Response(method === 'HEAD' ? null : lines.join('\n'), {
     status: 200,
     headers: {
       'Content-Type': 'text/markdown; charset=utf-8',
-      'Cache-Control': 'public, max-age=1800, s-maxage=3600, stale-while-revalidate=86400',
+      'Cache-Control': 'public, max-age=14400, s-maxage=14400, stale-while-revalidate=86400',
+      'X-Content-Type-Options': 'nosniff',
     },
   });
 }

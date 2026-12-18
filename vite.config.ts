@@ -31,9 +31,11 @@ function localSeoDiscoveryPlugin(env: Record<string, string>): Plugin {
 
         try {
           const mod = (await server.ssrLoadModule(modulePath)) as {
+            onRequest?: (ctx: unknown) => Promise<Response>;
             onRequestGet?: (ctx: unknown) => Promise<Response>;
           };
-          if (typeof mod.onRequestGet !== 'function') {
+          const handler = mod.onRequest || mod.onRequestGet;
+          if (typeof handler !== 'function') {
             return next();
           }
 
@@ -41,7 +43,7 @@ function localSeoDiscoveryPlugin(env: Record<string, string>): Plugin {
             method: req.method || 'GET',
           });
 
-          const response = await mod.onRequestGet({
+          const response = await handler({
             request: webRequest,
             env: {
               SUPABASE_URL: env.SUPABASE_URL || env.VITE_SUPABASE_URL || '',

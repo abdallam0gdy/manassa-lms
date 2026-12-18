@@ -11,6 +11,8 @@ export interface EdgeTenantSeoConfig {
   site_url?: string;
   meta_title?: string;
   meta_description?: string;
+  og_title?: string;
+  og_description?: string;
   keywords?: string;
   og_image_url?: string;
   google_site_verification?: string;
@@ -108,7 +110,7 @@ export interface EdgePublicCoursePreview {
   }>;
 }
 
-const EDGE_CACHE_TTL_SECONDS = 2400; // 40 minutes (within 30-60 min budget)
+const EDGE_CACHE_TTL_SECONDS = 14400; // 4 hours (4 * 60 * 60)
 const NOT_FOUND_CACHE_TTL_SECONDS = 60; // Short cache for missing records to protect Supabase
 const SUPABASE_TIMEOUT_MS = 4500;
 

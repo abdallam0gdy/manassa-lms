@@ -87,6 +87,8 @@ export function resolveOgImage(
 export interface PageSeoPayload {
   title: string;
   description: string;
+  ogTitle?: string;
+  ogDescription?: string;
   canonicalUrl: string;
   robots: string;
   keywords?: string;
@@ -97,6 +99,14 @@ export interface PageSeoPayload {
   jsonLd: Record<string, unknown> | null;
   srOnlyFallbackHtml: string | null;
   themeKey: string;
+}
+
+function clampSocialText(text: string, maxLen: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, maxLen - 1);
+  const lastSpace = sliced.lastIndexOf(' ');
+  return `${(lastSpace > maxLen * 0.6 ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
 }
 
 function splitListField(raw: string | undefined): string[] {
@@ -420,9 +430,14 @@ export function buildLandingSeoPayload(
     `${origin}/login`
   )}">تسجيل الدخول</a> ${socialLinksHtml}</nav></header><main>${coursesHtml}${locationHtml}${topicsHtml}${tracksHtml}${highlightsHtml}</main></div>`;
 
+  const ogTitle = seo.og_title?.trim() || clampSocialText(title, 52);
+  const ogDescription = seo.og_description?.trim() || clampSocialText(description, 95);
+
   return {
     title,
     description,
+    ogTitle,
+    ogDescription,
     canonicalUrl,
     robots: 'index, follow, max-image-preview:large, max-snippet:-1',
     keywords,
@@ -579,9 +594,18 @@ export function buildCourseSeoPayload(
     `${origin}/login`
   )}">تسجيل الدخول</a></p></article></main></div>`;
 
+  const ogTitle = clampSocialText(`${course.title} — ${gradeLabel}`, 58);
+  const ogDescription = clampSocialText(
+    course.description?.trim() ||
+      `${gradeLabel} • ${lessons.length} محاضرة • ${assessments.length} اختبار على ${tenant.brand_name}`,
+    95
+  );
+
   return {
     title,
     description,
+    ogTitle,
+    ogDescription,
     canonicalUrl,
     robots: 'index, follow, max-image-preview:large, max-snippet:-1',
     keywords,
@@ -617,13 +641,16 @@ export function renderHeadInjectionHtml(payload: PageSeoPayload): string {
     );
   }
 
+  const socialTitle = payload.ogTitle || payload.title;
+  const socialDescription = payload.ogDescription || payload.description;
+
   // Open Graph & Twitter Cards (WhatsApp, Facebook, X, Telegram rich previews)
   parts.push(
     `<meta property="og:type" content="${escapeHtml(payload.ogType)}" />`,
     `<meta property="og:locale" content="ar_EG" />`,
     `<meta property="og:site_name" content="${escapeHtml(payload.siteName)}" />`,
-    `<meta property="og:title" content="${escapeHtml(payload.title)}" />`,
-    `<meta property="og:description" content="${escapeHtml(payload.description)}" />`,
+    `<meta property="og:title" content="${escapeHtml(socialTitle)}" />`,
+    `<meta property="og:description" content="${escapeHtml(socialDescription)}" />`,
     `<meta property="og:url" content="${escapeHtml(payload.canonicalUrl)}" />`,
     `<meta property="og:image" content="${escapeHtml(payload.ogImage)}" />`,
     ...(payload.ogImage.endsWith('/og-shazly.png')
@@ -631,12 +658,12 @@ export function renderHeadInjectionHtml(payload: PageSeoPayload): string {
           `<meta property="og:image:type" content="image/png" />`,
           `<meta property="og:image:width" content="1200" />`,
           `<meta property="og:image:height" content="630" />`,
-          `<meta property="og:image:alt" content="${escapeHtml(payload.siteName)}" />`,
+          `<meta property="og:image:alt" content="${escapeHtml(socialTitle)}" />`,
         ]
       : []),
     `<meta name="twitter:card" content="summary_large_image" />`,
-    `<meta name="twitter:title" content="${escapeHtml(payload.title)}" />`,
-    `<meta name="twitter:description" content="${escapeHtml(payload.description)}" />`,
+    `<meta name="twitter:title" content="${escapeHtml(socialTitle)}" />`,
+    `<meta name="twitter:description" content="${escapeHtml(socialDescription)}" />`,
     `<meta name="twitter:image" content="${escapeHtml(payload.ogImage)}" />`
   );
 

@@ -19,6 +19,8 @@ export interface TenantSeoConfig {
   site_url?: string;
   meta_title?: string;
   meta_description?: string;
+  og_title?: string;
+  og_description?: string;
   keywords?: string;
   og_image_url?: string;
   google_site_verification?: string;
