@@ -6,6 +6,7 @@ export interface VerifiedStorageCaller {
   tenantSlug: string;
   role: 'student' | 'teacher' | 'assistant' | 'super_admin';
   isStaff: boolean;
+  activeSessionId: string | null;
   jwt: string;
 }
 
@@ -83,7 +84,7 @@ export async function verifySupabaseCaller(
     const profileRes = await fetch(
       `${supabase.url}/rest/v1/profiles?id=eq.${encodeURIComponent(
         authUser.id
-      )}&select=id,tenant_id,role,is_banned,tenants(slug,is_active)&limit=1`,
+      )}&select=id,tenant_id,role,is_banned,active_session_id,tenants(slug,is_active)&limit=1`,
       {
         method: 'GET',
         headers: {
@@ -103,6 +104,7 @@ export async function verifySupabaseCaller(
       tenant_id: string;
       role: 'student' | 'teacher' | 'assistant' | 'super_admin';
       is_banned: boolean;
+      active_session_id: string | null;
       tenants: { slug: string; is_active: boolean } | Array<{ slug: string; is_active: boolean }> | null;
     }>;
 
@@ -133,6 +135,7 @@ export async function verifySupabaseCaller(
         tenantSlug: cleanSlug,
         role: profile.role,
         isStaff: STAFF_ROLES.has(profile.role),
+        activeSessionId: profile.active_session_id || null,
         jwt,
       },
     };
@@ -280,4 +283,49 @@ export function isSuspiciousScraperRequest(request: Request): boolean {
   const ua = request.headers.get('user-agent') || '';
   if (!ua.trim()) return true;
   return SCRAPER_UA_REGEX.test(ua);
+}
+
+/**
+ * Enforces that an API request originated strictly from within our own platform domain
+ * (blocks external site hotlinking, CSRF, curl scripts, and pasted Incognito address-bar hits).
+ */
+export function isSameOriginApiRequest(request: Request): boolean {
+  const reqOrigin = new URL(request.url).origin;
+
+  const secFetchSite = (request.headers.get('sec-fetch-site') || '').trim().toLowerCase();
+  if (secFetchSite && secFetchSite !== 'same-origin') {
+    return false;
+  }
+
+  const originHeader = (request.headers.get('origin') || '').trim();
+  if (originHeader) {
+    return originHeader === reqOrigin;
+  }
+
+  const refererHeader = (request.headers.get('referer') || '').trim();
+  if (refererHeader) {
+    try {
+      return new URL(refererHeader).origin === reqOrigin;
+    } catch {
+      return false;
+    }
+  }
+
+  // Require at least Sec-Fetch-Site: same-origin OR matching Origin/Referer
+  return secFetchSite === 'same-origin';
+}
+
+/**
+ * Enforces single-active-session integrity for students on protected file streams
+ * so a stolen JWT from an older displaced browser/device cannot fetch private files.
+ */
+export function verifyActiveSessionHeader(
+  caller: VerifiedStorageCaller,
+  request: Request
+): boolean {
+  if (caller.isStaff) return true;
+  if (!caller.activeSessionId) return true;
+  const headerSessionId = (request.headers.get('x-session-id') || '').trim();
+  if (!headerSessionId) return false;
+  return headerSessionId === caller.activeSessionId;
 }

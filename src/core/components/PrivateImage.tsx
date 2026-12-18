@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ImageOff, Loader2, RefreshCw } from 'lucide-react';
-import { getPrivateFileSignedUrl, isPrivateR2Key } from '@/core/storage/r2Client';
+import { fetchPrivateImageBlobUrl, isPrivateR2Key } from '@/core/storage/r2Client';
 
 interface PrivateImageProps {
   srcOrKey: string;
@@ -13,9 +13,9 @@ interface PrivateImageProps {
 }
 
 /**
- * Seamlessly renders either a legacy public HTTPS image URL OR a private Cloudflare R2 key
- * (by requesting a short-lived 2-minute HMAC signed URL from `/api/storage/sign`).
- * Auto-refreshes once if an img load hits an expired signed URL.
+ * Seamlessly renders either a legacy public HTTPS image URL OR a private Cloudflare R2 key.
+ * For private R2 keys, streams bytes strictly via authenticated same-origin `POST /api/storage/stream`
+ * into an ephemeral memory-only `blob:` URL (zero shareable links, impossible to open in Incognito!).
  */
 export const PrivateImage: React.FC<PrivateImageProps> = ({
   srcOrKey,
@@ -30,49 +30,48 @@ export const PrivateImage: React.FC<PrivateImageProps> = ({
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(isR2Key ? null : srcOrKey);
   const [loading, setLoading] = useState<boolean>(isR2Key);
   const [error, setError] = useState<string | null>(null);
-  const retriedRef = useRef(false);
+  const blobUrlRef = useRef<string | null>(null);
+  const onResolvedUrlRef = useRef(onResolvedUrl);
+  onResolvedUrlRef.current = onResolvedUrl;
 
-  const loadSignedUrl = useCallback(
-    async (forceRefresh = false) => {
-      if (!isPrivateR2Key(srcOrKey)) {
-        setResolvedUrl(srcOrKey);
-        setLoading(false);
-        setError(null);
-        onResolvedUrl?.(srcOrKey);
-        return;
-      }
+  const revokeCurrentBlob = () => {
+    if (blobUrlRef.current) {
+      URL.revokeObjectURL(blobUrlRef.current);
+      blobUrlRef.current = null;
+    }
+  };
 
-      setLoading(true);
+  const loadProtectedImage = useCallback(async () => {
+    revokeCurrentBlob();
+
+    if (!isPrivateR2Key(srcOrKey)) {
+      setResolvedUrl(srcOrKey);
+      setLoading(false);
       setError(null);
-      try {
-        const res = await getPrivateFileSignedUrl(srcOrKey, {
-          lessonId,
-          forceRefresh,
-        });
-        setResolvedUrl(res.signedUrl);
-        onResolvedUrl?.(res.signedUrl);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'تعذر تحميل الصورة المحمية');
-      } finally {
-        setLoading(false);
-      }
-    },
-    [lessonId, onResolvedUrl, srcOrKey]
-  );
-
-  useEffect(() => {
-    retriedRef.current = false;
-    void loadSignedUrl(false);
-  }, [loadSignedUrl]);
-
-  const handleImgError = () => {
-    if (isR2Key && !retriedRef.current) {
-      retriedRef.current = true;
-      void loadSignedUrl(true);
+      onResolvedUrlRef.current?.(srcOrKey);
       return;
     }
-    setError('تعذر عرض الصورة');
-  };
+
+    setLoading(true);
+    setError(null);
+    try {
+      const objectUrl = await fetchPrivateImageBlobUrl(srcOrKey, { lessonId });
+      blobUrlRef.current = objectUrl;
+      setResolvedUrl(objectUrl);
+      onResolvedUrlRef.current?.(objectUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر تحميل الصورة المحمية');
+    } finally {
+      setLoading(false);
+    }
+  }, [lessonId, srcOrKey]);
+
+  useEffect(() => {
+    void loadProtectedImage();
+    return () => {
+      revokeCurrentBlob();
+    };
+  }, [loadProtectedImage]);
 
   if (loading) {
     return (
@@ -88,7 +87,7 @@ export const PrivateImage: React.FC<PrivateImageProps> = ({
     return (
       <button
         type="button"
-        onClick={() => void loadSignedUrl(true)}
+        onClick={() => void loadProtectedImage()}
         title={error || 'إعادة المحاولة'}
         className={`flex flex-col items-center justify-center gap-1 p-2 text-center bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-100/70 transition-colors ${placeholderClassName}`}
       >
@@ -106,10 +105,11 @@ export const PrivateImage: React.FC<PrivateImageProps> = ({
       src={resolvedUrl}
       alt={alt}
       loading="lazy"
-      onError={handleImgError}
+      draggable={false}
+      onContextMenu={(e) => e.preventDefault()}
+      onError={() => setError('تعذر عرض الصورة')}
       onClick={onClickResolved ? () => onClickResolved(resolvedUrl) : undefined}
       className={className}
     />
   );
 };
-

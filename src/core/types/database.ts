@@ -176,6 +176,7 @@ export interface Lesson {
   max_views: number | null;
   pdf_source_type: PdfSourceType | null;
   pdf_url: string | null;
+  allow_pdf_download?: boolean;
   prerequisite_assessment_id: string | null;
   min_pass_percentage: number;
   is_free_preview: boolean;
@@ -193,6 +194,7 @@ export interface CurriculumLesson {
   video_id: string | null;
   pdf_source_type: PdfSourceType | null;
   pdf_url: string | null;
+  allow_pdf_download?: boolean;
   prerequisite_assessment_id: string | null;
   prerequisite_assessment_title: string | null;
   min_pass_percentage: number;

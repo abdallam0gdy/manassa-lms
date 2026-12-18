@@ -1,4 +1,5 @@
 import { supabase } from '@/core/supabase';
+import { getLocalActiveSessionId } from '@/core/security/deviceId';
 
 export type PublicUploadCategory = 'course' | 'branding' | 'question';
 
@@ -15,20 +16,11 @@ export interface PrivateUploadResult {
   contentType: string;
 }
 
-export interface SignedUrlResult {
-  signedUrl: string;
-  expiresAt: number;
-  ttlSeconds: number;
+export interface PrivateStreamResult {
+  buffer: ArrayBuffer;
+  contentType: string;
+  allowDownload: boolean;
 }
-
-interface CachedSignedUrl {
-  signedUrl: string;
-  expiresAt: number;
-  cachedUntilMs: number;
-}
-
-const SIGNED_URL_CACHE = new Map<string, CachedSignedUrl>();
-const CLIENT_CACHE_TTL_MS = 85 * 1000; // Refresh comfortably before the 120s server TTL expires
 
 /**
  * Returns true if the stored string is an R2 private object key (e.g., `shazly/pdfs/uuid.pdf`)
@@ -53,7 +45,10 @@ export function extractPublicR2Key(
   const cleanSlug = (tenantSlug || '').trim().toLowerCase();
   if (!trimmed || !cleanSlug) return null;
 
-  const prefixPattern = new RegExp(`(${cleanSlug}/(?:courses|branding|questions)/[a-f0-9-]+\\.(?:webp|png|jpe?g))$`, 'i');
+  const prefixPattern = new RegExp(
+    `(${cleanSlug}/(?:courses|branding|questions)/[a-f0-9-]+\\.(?:webp|png|jpe?g))$`,
+    'i'
+  );
   if (trimmed.startsWith(`${cleanSlug}/`)) {
     return prefixPattern.test(trimmed) ? trimmed : null;
   }
@@ -68,13 +63,21 @@ export function extractPublicR2Key(
   }
 }
 
-async function getBearerToken(): Promise<string> {
+async function getAuthenticatedHeaders(): Promise<Record<string, string>> {
   const { data, error } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
+  const session = data.session;
+  const token = session?.access_token;
   if (error || !token) {
     throw new Error('انتهت جلستك الحالية، يرجى تسجيل الدخول مرة أخرى');
   }
-  return token;
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+  };
+  const activeSessionId = getLocalActiveSessionId(session.user?.id);
+  if (activeSessionId) {
+    headers['X-Session-Id'] = activeSessionId;
+  }
+  return headers;
 }
 
 async function parseApiJson<T>(res: Response, fallbackError: string): Promise<T> {
@@ -82,7 +85,7 @@ async function parseApiJson<T>(res: Response, fallbackError: string): Promise<T>
   if (!contentType.includes('application/json')) {
     if (res.status === 404 || res.status === 405) {
       throw new Error(
-        'خدمة تخزين Cloudflare R2 (/api/storage) غير مفعّلة في هذا الوضع المحلي — شغّل المشروع عبر npx wrangler pages dev dist أو على Cloudflare Pages.'
+        'خدمة تخزين Cloudflare R2 (/api/storage) غير مفعّلة في هذا الوضع المحلي — شغّل المشروع عبر Cloudflare Pages أو Wrangler.'
       );
     }
     throw new Error(fallbackError);
@@ -99,16 +102,14 @@ export async function uploadPublicImage(
   file: File,
   category: PublicUploadCategory
 ): Promise<PublicUploadResult> {
-  const token = await getBearerToken();
+  const authHeaders = await getAuthenticatedHeaders();
   const formData = new FormData();
   formData.append('category', category);
   formData.append('file', file);
 
   const res = await fetch('/api/storage/upload', {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+    headers: authHeaders,
     body: formData,
   });
 
@@ -127,16 +128,14 @@ export async function uploadPublicImage(
 }
 
 export async function uploadPrivateEssayImage(file: File): Promise<PrivateUploadResult> {
-  const token = await getBearerToken();
+  const authHeaders = await getAuthenticatedHeaders();
   const formData = new FormData();
   formData.append('category', 'essay');
   formData.append('file', file);
 
   const res = await fetch('/api/storage/upload', {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+    headers: authHeaders,
     body: formData,
   });
 
@@ -154,16 +153,14 @@ export async function uploadPrivateEssayImage(file: File): Promise<PrivateUpload
 }
 
 export async function uploadPrivatePdf(file: File): Promise<PrivateUploadResult> {
-  const token = await getBearerToken();
+  const authHeaders = await getAuthenticatedHeaders();
   const formData = new FormData();
   formData.append('category', 'pdf');
   formData.append('file', file);
 
   const res = await fetch('/api/storage/upload', {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+    headers: authHeaders,
     body: formData,
   });
 
@@ -180,50 +177,63 @@ export async function uploadPrivatePdf(file: File): Promise<PrivateUploadResult>
   return data;
 }
 
-export async function getPrivateFileSignedUrl(
+/**
+ * Fetches private R2 file bytes directly through authenticated same-origin `POST /api/storage/stream`.
+ * Zero shareable URLs are ever exposed in the browser address bar or history!
+ */
+export async function fetchPrivateFileStream(
   key: string,
-  options?: { lessonId?: string; download?: boolean; forceRefresh?: boolean }
-): Promise<SignedUrlResult> {
+  options?: { lessonId?: string }
+): Promise<PrivateStreamResult> {
   const cleanKey = key.trim();
-  const cacheKey = `${cleanKey}|${options?.lessonId || ''}|${options?.download ? '1' : '0'}`;
+  const authHeaders = await getAuthenticatedHeaders();
 
-  if (!options?.forceRefresh) {
-    const cached = SIGNED_URL_CACHE.get(cacheKey);
-    if (cached && cached.cachedUntilMs > Date.now()) {
-      return {
-        signedUrl: cached.signedUrl,
-        expiresAt: cached.expiresAt,
-        ttlSeconds: Math.max(1, cached.expiresAt - Math.floor(Date.now() / 1000)),
-      };
-    }
-  }
-
-  const token = await getBearerToken();
-  const res = await fetch('/api/storage/sign', {
+  const res = await fetch('/api/storage/stream', {
     method: 'POST',
     headers: {
+      ...authHeaders,
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify({
       key: cleanKey,
       lessonId: options?.lessonId,
-      download: options?.download,
     }),
   });
 
-  const data = await parseApiJson<SignedUrlResult>(
-    res,
-    'تعذر إنشاء رابط مؤقت آمن لفتح هذا الملف'
-  );
+  if (!res.ok) {
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const errBody = (await res.json()) as { error?: string };
+      throw new Error(errBody?.error || 'تعذر فتح الملف المحمي، تحقق من صلاحيتك');
+    }
+    if (res.status === 404 || res.status === 405) {
+      throw new Error(
+        'بث الملفات المحمية (/api/storage/stream) يتطلب تشغيل المشروع على Cloudflare Pages أو Wrangler.'
+      );
+    }
+    throw new Error('تعذر تحميل الملف المحمي حالياً');
+  }
 
-  SIGNED_URL_CACHE.set(cacheKey, {
-    signedUrl: data.signedUrl,
-    expiresAt: data.expiresAt,
-    cachedUntilMs: Date.now() + CLIENT_CACHE_TTL_MS,
-  });
+  const buffer = await res.arrayBuffer();
+  const contentType =
+    res.headers.get('content-type') ||
+    (cleanKey.endsWith('.pdf') ? 'application/pdf' : 'image/webp');
+  const allowDownload = res.headers.get('x-allow-download') === '1';
 
-  return data;
+  return { buffer, contentType, allowDownload };
+}
+
+/**
+ * Streams a private R2 image via authenticated POST and returns an ephemeral in-memory `blob:` URL
+ * (cannot be opened in Incognito or outside this browser tab; caller must revoke on unmount).
+ */
+export async function fetchPrivateImageBlobUrl(
+  key: string,
+  options?: { lessonId?: string }
+): Promise<string> {
+  const { buffer, contentType } = await fetchPrivateFileStream(key, options);
+  const blob = new Blob([buffer], { type: contentType });
+  return URL.createObjectURL(blob);
 }
 
 export async function deleteStorageObject(
@@ -234,12 +244,12 @@ export async function deleteStorageObject(
     const cleanKey = key.trim();
     if (!cleanKey) return false;
 
-    const token = await getBearerToken();
+    const authHeaders = await getAuthenticatedHeaders();
     const res = await fetch('/api/storage/delete', {
       method: 'DELETE',
       headers: {
+        ...authHeaders,
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({ bucket, key: cleanKey }),
     });
@@ -248,4 +258,3 @@ export async function deleteStorageObject(
     return false;
   }
 }
-

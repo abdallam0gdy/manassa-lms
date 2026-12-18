@@ -1,5 +1,6 @@
 import type { CfEventContext } from '../../_shared/cfTypes';
 import {
+  isSameOriginApiRequest,
   jsonResponse,
   sanitizeR2Key,
   verifySupabaseCaller,
@@ -12,6 +13,10 @@ interface DeleteRequestBody {
 
 async function handleDelete(context: CfEventContext): Promise<Response> {
   const { request, env } = context;
+
+  if (!isSameOriginApiRequest(request)) {
+    return jsonResponse({ error: 'مصدر طلب الحذف غير مصرح به' }, 403);
+  }
 
   const auth = await verifySupabaseCaller(env, request);
   if (!auth.ok) {

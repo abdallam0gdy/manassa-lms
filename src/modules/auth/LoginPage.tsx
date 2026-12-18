@@ -19,6 +19,11 @@ import { useTenant } from '@/core/tenant/TenantProvider';
 import { LazyThemeShell } from '@/core/tenant/ThemeRegistry';
 import { isValidEgyptianPhone, normalizeEgyptianPhone } from '@/core/utils/egyptianAcademic';
 import { useToast } from '@/core/components/ToastProvider';
+import {
+  isTurnstileEnabled,
+  TurnstileWidget,
+  verifyTurnstileTokenOnEdge,
+} from '@/core/components/TurnstileWidget';
 import { CompassLogoSVG } from '@/themes/shazly/components/CompassLogoSVG';
 
 export const LoginPage: React.FC = () => {
@@ -34,6 +39,8 @@ export const LoginPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   if (isAuthenticated) {
     return <Navigate to={isStaff ? '/teacher' : '/student'} replace />;
@@ -55,12 +62,27 @@ export const LoginPage: React.FC = () => {
       return;
     }
 
+    if (isTurnstileEnabled && !turnstileToken) {
+      setErrorMsg('يرجى إتمام التحقق الأمني (أنا لست روبوت) أولاً');
+      return;
+    }
+
     setSubmitting(true);
     try {
+      if (isTurnstileEnabled) {
+        const turnstileCheck = await verifyTurnstileTokenOnEdge(turnstileToken);
+        if (!turnstileCheck.ok) {
+          setErrorMsg(turnstileCheck.error || 'فشل التحقق الأمني، يرجى إعادة المحاولة');
+          setTurnstileReset((n) => n + 1);
+          return;
+        }
+      }
+
       const result = await signInWithPhone(normalizedPhone, password);
       if (!result.success) {
         setErrorCode(result.code || null);
         setErrorMsg(result.error || 'تعذر تسجيل الدخول');
+        if (isTurnstileEnabled) setTurnstileReset((n) => n + 1);
         return;
       }
 
@@ -257,6 +279,11 @@ export const LoginPage: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              <TurnstileWidget
+                onToken={setTurnstileToken}
+                resetTrigger={turnstileReset}
+              />
 
               <button
                 type="submit"

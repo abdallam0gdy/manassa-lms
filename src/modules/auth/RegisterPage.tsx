@@ -28,6 +28,11 @@ import {
   STUDY_MODE_OPTIONS,
 } from '@/core/utils/egyptianAcademic';
 import { useToast } from '@/core/components/ToastProvider';
+import {
+  isTurnstileEnabled,
+  TurnstileWidget,
+  verifyTurnstileTokenOnEdge,
+} from '@/core/components/TurnstileWidget';
 
 export const RegisterPage: React.FC = () => {
   const { tenant } = useTenant();
@@ -46,6 +51,8 @@ export const RegisterPage: React.FC = () => {
   const [academicTrack, setAcademicTrack] = useState<string>('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   // Dynamic Academic Tracks: Shown ONLY for 2sec and 3sec from active tenant tracks
   const availableTracks = useMemo(() => {
@@ -123,8 +130,22 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
+    if (isTurnstileEnabled && !turnstileToken) {
+      setErrorMsg('يرجى إتمام التحقق الأمني (أنا لست روبوت) أولاً');
+      return;
+    }
+
     setSubmitting(true);
     try {
+      if (isTurnstileEnabled) {
+        const turnstileCheck = await verifyTurnstileTokenOnEdge(turnstileToken);
+        if (!turnstileCheck.ok) {
+          setErrorMsg(turnstileCheck.error || 'فشل التحقق الأمني، يرجى إعادة المحاولة');
+          setTurnstileReset((n) => n + 1);
+          return;
+        }
+      }
+
       const result = await registerStudent({
         fullName,
         phone: cleanPhone,
@@ -138,6 +159,7 @@ export const RegisterPage: React.FC = () => {
 
       if (!result.success) {
         setErrorMsg(result.error || 'تعذر إنشاء الحساب');
+        if (isTurnstileEnabled) setTurnstileReset((n) => n + 1);
         return;
       }
 
@@ -440,6 +462,11 @@ export const RegisterPage: React.FC = () => {
                   </button>
                 </div>
               </div>
+
+              <TurnstileWidget
+                onToken={setTurnstileToken}
+                resetTrigger={turnstileReset}
+              />
 
               <button
                 type="submit"

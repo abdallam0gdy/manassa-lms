@@ -1,6 +1,7 @@
 import type { CfEventContext } from '../../_shared/cfTypes';
 import {
   detectValidatedFileType,
+  isSameOriginApiRequest,
   jsonResponse,
   MAX_IMAGE_BYTES,
   MAX_PDF_BYTES,
@@ -26,6 +27,10 @@ const STAFF_ONLY_CATEGORIES = new Set<UploadCategory>([
 
 export async function onRequestPost(context: CfEventContext): Promise<Response> {
   const { request, env } = context;
+
+  if (!isSameOriginApiRequest(request)) {
+    return jsonResponse({ error: 'مصدر طلب الرفع غير مصرح به' }, 403);
+  }
 
   const auth = await verifySupabaseCaller(env, request);
   if (!auth.ok) {

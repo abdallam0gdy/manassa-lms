@@ -14,7 +14,6 @@ import {
   FileText,
   KeyRound,
   ListVideo,
-  Loader2,
   Lock,
   Maximize2,
   MessageCircle,
@@ -43,8 +42,9 @@ import {
   SmartVideoPlayer,
   type VideoProgressHeartbeatPayload,
 } from '@/modules/courses/components/SmartVideoPlayer';
+import { ProtectedPdfViewerModal } from '@/modules/courses/components/ProtectedPdfViewerModal';
 import { RedeemCodeCard } from '@/modules/student/components/RedeemCodeCard';
-import { getPrivateFileSignedUrl, isPrivateR2Key } from '@/core/storage/r2Client';
+import { isPrivateR2Key } from '@/core/storage/r2Client';
 import { normalizeEgyptianPhone } from '@/core/utils/egyptianAcademic';
 
 function isSafeExternalUrl(url: string | null | undefined): url is string {
@@ -67,7 +67,7 @@ export const CourseViewerPage: React.FC = () => {
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [redeemModalOpen, setRedeemModalOpen] = useState(false);
   const [checkingUnlock, setCheckingUnlock] = useState(false);
-  const [openingPdf, setOpeningPdf] = useState(false);
+  const [pdfViewerLesson, setPdfViewerLesson] = useState<CurriculumLesson | null>(null);
   const [theaterMode, setTheaterMode] = useState(false);
   const [mobileTab, setMobileTab] = useState<'curriculum' | 'details'>('curriculum');
   const [curriculumSearch, setCurriculumSearch] = useState('');
@@ -438,7 +438,7 @@ export const CourseViewerPage: React.FC = () => {
     [profile, activeLesson, toast, refetchCurriculum]
   );
 
-  const handleOpenLessonPdf = async (lesson: CurriculumLesson) => {
+  const handleOpenLessonPdf = (lesson: CurriculumLesson) => {
     if (!lesson.pdf_url) return;
 
     const isProtectedR2 = lesson.pdf_source_type === 'r2' || isPrivateR2Key(lesson.pdf_url);
@@ -449,24 +449,8 @@ export const CourseViewerPage: React.FC = () => {
       return;
     }
 
-    // Open blank tab synchronously inside click gesture to avoid mobile Safari/Chrome popup blockers
-    const popup = window.open('about:blank', '_blank');
-    setOpeningPdf(true);
-    try {
-      const { signedUrl } = await getPrivateFileSignedUrl(lesson.pdf_url, {
-        lessonId: lesson.id,
-      });
-      if (popup && !popup.closed) {
-        popup.location.href = signedUrl;
-      } else {
-        window.location.assign(signedUrl);
-      }
-    } catch (err) {
-      if (popup && !popup.closed) popup.close();
-      toast.error(err instanceof Error ? err.message : 'تعذر فتح المذكرة المحمية حالياً');
-    } finally {
-      setOpeningPdf(false);
-    }
+    // Open directly inside our protected in-app Canvas PDF viewer — ZERO shareable URLs!
+    setPdfViewerLesson(lesson);
   };
 
   const handleManualUnlockRefresh = async () => {
@@ -917,23 +901,25 @@ export const CourseViewerPage: React.FC = () => {
               </h2>
             </div>
 
-            {/* Protected R2 PDF OR External PDF Notes Button */}
+            {/* Protected R2 PDF (In-App Canvas Viewer) OR External PDF Notes Button */}
             {hasAccessiblePdf(activeLesson) &&
               (activeLesson.pdf_source_type === 'r2' || isPrivateR2Key(activeLesson.pdf_url) ? (
                 <button
                   type="button"
-                  disabled={openingPdf}
-                  onClick={() => void handleOpenLessonPdf(activeLesson)}
-                  title="إنشاء رابط مؤقت آمن وفتح المذكرة"
-                  className="inline-flex items-center justify-center gap-2 px-4 h-10 rounded-full bg-brand-primary text-white hover:opacity-95 font-extrabold text-xs sm:text-sm shadow-md shadow-brand-primary/20 transition-opacity shrink-0 disabled:opacity-60"
+                  onClick={() => handleOpenLessonPdf(activeLesson)}
+                  title={
+                    isStaff || activeLesson.allow_pdf_download
+                      ? 'فتح المذكرة المحمية داخل المنصة (مع إمكانية التحميل بعلامة مائية)'
+                      : 'فتح المذكرة للقراءة المحمية داخل المنصة فقط'
+                  }
+                  className="inline-flex items-center justify-center gap-2 px-4 h-10 rounded-full bg-brand-primary text-white hover:opacity-95 font-extrabold text-xs sm:text-sm shadow-md shadow-brand-primary/20 transition-opacity shrink-0"
                 >
-                  {openingPdf ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <ShieldCheck className="w-4 h-4" />
-                  )}
-                  <span>{openingPdf ? 'جاري تأمين الرابط...' : 'تحميل / فتح المذكرة'}</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>
+                    {isStaff || activeLesson.allow_pdf_download
+                      ? 'قراءة / تحميل المذكرة'
+                      : 'قراءة المذكرة المحمية'}
+                  </span>
                 </button>
               ) : (
                 <a
@@ -1353,14 +1339,11 @@ export const CourseViewerPage: React.FC = () => {
                 {hasAccessiblePdf(activeLesson) && (
                   <button
                     type="button"
-                    disabled={openingPdf}
-                    onClick={() => void handleOpenLessonPdf(activeLesson)}
-                    className="inline-flex items-center gap-1 px-3 h-8 rounded-full bg-brand-primary text-white text-[11px] font-extrabold shrink-0 disabled:opacity-60"
+                    onClick={() => handleOpenLessonPdf(activeLesson)}
+                    className="inline-flex items-center gap-1 px-3 h-8 rounded-full bg-brand-primary text-white text-[11px] font-extrabold shrink-0"
                   >
-                    {openingPdf ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : activeLesson.pdf_source_type === 'r2' ||
-                      isPrivateR2Key(activeLesson.pdf_url) ? (
+                    {activeLesson.pdf_source_type === 'r2' ||
+                    isPrivateR2Key(activeLesson.pdf_url) ? (
                       <ShieldCheck className="w-3.5 h-3.5" />
                     ) : (
                       <FileText className="w-3.5 h-3.5" />
@@ -1490,6 +1473,22 @@ export const CourseViewerPage: React.FC = () => {
           }}
         />
       </Modal>
+
+      {pdfViewerLesson && pdfViewerLesson.pdf_url && (
+        <ProtectedPdfViewerModal
+          open={Boolean(pdfViewerLesson)}
+          onClose={() => setPdfViewerLesson(null)}
+          r2Key={pdfViewerLesson.pdf_url}
+          lessonId={pdfViewerLesson.id}
+          lessonTitle={pdfViewerLesson.title}
+          allowDownloadHint={Boolean(pdfViewerLesson.allow_pdf_download)}
+          studentId={profile?.id || 'guest'}
+          studentName={profile?.full_name || tenant.brand_name}
+          studentPhone={profile?.phone || ''}
+          tenantSlug={tenant.slug}
+          isStaff={isStaff}
+        />
+      )}
     </div>
   );
 };

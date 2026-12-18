@@ -17,3 +17,4 @@ bucket_name = "manassa-public"
 [[r2_buckets]]
 binding = "R2_PRIVATE"
 bucket_name = "manassa-private"
+

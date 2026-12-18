@@ -58,6 +58,8 @@ export interface CfEnv {
   R2_PRIVATE?: CfR2Bucket;
   R2_PUBLIC_BASE_URL?: string;
   STORAGE_SIGNING_SECRET?: string;
+  // Optional Cloudflare Turnstile Anti-Bot Secret (100% Free from Cloudflare Dashboard)
+  TURNSTILE_SECRET_KEY?: string;
 }
 
 export interface CfEventContext<Env = CfEnv> {

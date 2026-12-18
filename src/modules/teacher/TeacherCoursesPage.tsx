@@ -9,6 +9,7 @@ import {
   ChevronUp,
   ClipboardCheck,
   Copy,
+  Download,
   Edit3,
   ExternalLink,
   Eye,
@@ -21,6 +22,7 @@ import {
   Lock,
   PlayCircle,
   Plus,
+  ScanSearch,
   Search,
   ShieldCheck,
   Sparkles,
@@ -31,6 +33,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '@/core/supabase';
 import { useTenant } from '@/core/tenant/TenantProvider';
+import { useAuth } from '@/core/security/AuthProvider';
 import type {
   Assessment,
   Course,
@@ -53,10 +56,11 @@ import { extractCleanYouTubeId } from '@/modules/courses/components/SmartVideoPl
 import { optimizePdfBeforeUpload } from '@/core/utils/pdfCompression';
 import {
   deleteStorageObject,
-  getPrivateFileSignedUrl,
   isPrivateR2Key,
   uploadPrivatePdf,
 } from '@/core/storage/r2Client';
+import { ProtectedPdfViewerModal } from '@/modules/courses/components/ProtectedPdfViewerModal';
+import { PdfLeakInspectorModal } from '@/modules/teacher/components/PdfLeakInspectorModal';
 import { CompressedImageUploader } from '@/core/components/CompressedImageUploader';
 import { Modal } from '@/core/components/Modal';
 import { SkeletonBlock } from '@/core/components/Skeleton';
@@ -87,6 +91,7 @@ interface LessonFormState {
   max_views: string;
   pdf_source_type: PdfSourceType;
   pdf_url: string;
+  allow_pdf_download: boolean;
   prerequisite_assessment_id: string;
   min_pass_percentage: number;
   is_free_preview: boolean;
@@ -163,6 +168,7 @@ function isAssessmentEligibleAsPrerequisite(params: {
 
 export const TeacherCoursesPage: React.FC = () => {
   const { tenant } = useTenant();
+  const { profile } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
 
@@ -181,7 +187,13 @@ export const TeacherCoursesPage: React.FC = () => {
   const [savingLesson, setSavingLesson] = useState(false);
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [pdfUploadSummary, setPdfUploadSummary] = useState<string | null>(null);
-  const [openingPdfId, setOpeningPdfId] = useState<string | null>(null);
+  const [previewPdfTarget, setPreviewPdfTarget] = useState<{
+    lessonId: string;
+    lessonTitle: string;
+    r2Key: string;
+    allowDownload: boolean;
+  } | null>(null);
+  const [leakInspectorOpen, setLeakInspectorOpen] = useState(false);
 
   const { data: courses = [], isLoading: coursesLoading } = useQuery<Course[]>({
     queryKey: ['teacher-courses', tenant.id],
@@ -529,6 +541,7 @@ export const TeacherCoursesPage: React.FC = () => {
       max_views: '',
       pdf_source_type: 'r2',
       pdf_url: '',
+      allow_pdf_download: false,
       prerequisite_assessment_id: '',
       min_pass_percentage: 50,
       is_free_preview: false,
@@ -558,6 +571,7 @@ export const TeacherCoursesPage: React.FC = () => {
           : '',
       pdf_source_type: inferredPdfType,
       pdf_url: lesson.pdf_url || '',
+      allow_pdf_download: Boolean(lesson.allow_pdf_download),
       prerequisite_assessment_id: lesson.prerequisite_assessment_id || '',
       min_pass_percentage: lesson.min_pass_percentage ?? 0,
       is_free_preview: lesson.is_free_preview,
@@ -580,6 +594,7 @@ export const TeacherCoursesPage: React.FC = () => {
       max_views: lesson.max_views,
       pdf_source_type: lesson.pdf_source_type,
       pdf_url: lesson.pdf_url,
+      allow_pdf_download: Boolean(lesson.allow_pdf_download),
       prerequisite_assessment_id: null,
       min_pass_percentage: 0,
       is_free_preview: lesson.is_free_preview,
@@ -744,6 +759,10 @@ export const TeacherCoursesPage: React.FC = () => {
         max_views: parsedMaxViews,
         pdf_source_type: cleanPdfUrl ? lessonForm.pdf_source_type : null,
         pdf_url: cleanPdfUrl || null,
+        allow_pdf_download:
+          cleanPdfUrl && lessonForm.pdf_source_type === 'r2'
+            ? lessonForm.allow_pdf_download
+            : false,
         prerequisite_assessment_id: lessonForm.prerequisite_assessment_id || null,
         min_pass_percentage: lessonForm.prerequisite_assessment_id
           ? Math.max(0, Math.min(100, Number(lessonForm.min_pass_percentage || 0)))
@@ -846,27 +865,24 @@ export const TeacherCoursesPage: React.FC = () => {
     ]);
   };
 
-  const handleOpenTeacherPdf = async (lessonId: string, pdfUrl: string, pdfSourceType: PdfSourceType | null) => {
+  const handleOpenTeacherPdf = (
+    lessonId: string,
+    lessonTitle: string,
+    pdfUrl: string,
+    pdfSourceType: PdfSourceType | null,
+    allowDownload = false
+  ) => {
     if (pdfSourceType !== 'r2' && !isPrivateR2Key(pdfUrl)) {
       window.open(pdfUrl, '_blank', 'noopener,noreferrer');
       return;
     }
 
-    const popup = window.open('about:blank', '_blank');
-    setOpeningPdfId(lessonId);
-    try {
-      const { signedUrl } = await getPrivateFileSignedUrl(pdfUrl, { lessonId });
-      if (popup && !popup.closed) {
-        popup.location.href = signedUrl;
-      } else {
-        window.open(signedUrl, '_blank', 'noopener,noreferrer');
-      }
-    } catch (err) {
-      if (popup && !popup.closed) popup.close();
-      toast.error(err instanceof Error ? err.message : 'تعذر فتح المذكرة المحمية');
-    } finally {
-      setOpeningPdfId(null);
-    }
+    setPreviewPdfTarget({
+      lessonId,
+      lessonTitle,
+      r2Key: pdfUrl,
+      allowDownload,
+    });
   };
 
   const handleR2PdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -945,7 +961,16 @@ export const TeacherCoursesPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setLeakInspectorOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full border border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-extrabold hover:bg-emerald-500/15 transition-colors"
+            title="فحص أي ملف PDF مسرّب لمعرفة هوية الطالب الذي قام بتحميله"
+          >
+            <ScanSearch className="w-4 h-4" />
+            <span>كاشف تسريب المذكرات</span>
+          </button>
           <Link
             to="/teacher/assessments"
             className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#111114] text-zinc-700 dark:text-zinc-200 text-xs sm:text-sm font-bold hover:border-brand-primary transition-colors"
@@ -1530,20 +1555,19 @@ export const TeacherCoursesPage: React.FC = () => {
                                             {lesson.pdf_url && (
                                               <button
                                                 type="button"
-                                                disabled={openingPdfId === lesson.id}
                                                 onClick={() =>
-                                                  void handleOpenTeacherPdf(
+                                                  handleOpenTeacherPdf(
                                                     lesson.id,
+                                                    lesson.title,
                                                     lesson.pdf_url!,
-                                                    lesson.pdf_source_type
+                                                    lesson.pdf_source_type,
+                                                    Boolean(lesson.allow_pdf_download)
                                                   )
                                                 }
-                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold hover:underline disabled:opacity-60"
+                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold hover:underline"
                                               >
-                                                {openingPdfId === lesson.id ? (
-                                                  <Loader2 className="w-3 h-3 animate-spin" />
-                                                ) : lesson.pdf_source_type === 'r2' ||
-                                                  isPrivateR2Key(lesson.pdf_url) ? (
+                                                {lesson.pdf_source_type === 'r2' ||
+                                                isPrivateR2Key(lesson.pdf_url) ? (
                                                   <ShieldCheck className="w-3 h-3" />
                                                 ) : (
                                                   <FileText className="w-3 h-3" />
@@ -1551,10 +1575,15 @@ export const TeacherCoursesPage: React.FC = () => {
                                                 <span>
                                                   {lesson.pdf_source_type === 'r2' ||
                                                   isPrivateR2Key(lesson.pdf_url)
-                                                    ? 'مذكرة PDF محمية (R2)'
+                                                    ? lesson.allow_pdf_download
+                                                      ? 'مذكرة PDF (تحميل بعلامة مائية)'
+                                                      : 'مذكرة PDF (قراءة فقط)'
                                                     : 'مذكرة PDF (خارجي)'}
                                                 </span>
-                                                <ExternalLink className="w-2.5 h-2.5" />
+                                                {lesson.pdf_source_type !== 'r2' &&
+                                                  !isPrivateR2Key(lesson.pdf_url) && (
+                                                    <ExternalLink className="w-2.5 h-2.5" />
+                                                  )}
                                               </button>
                                             )}
 
@@ -2038,7 +2067,7 @@ export const TeacherCoursesPage: React.FC = () => {
                       <div className="min-w-0 space-y-0.5">
                         <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                           <ShieldCheck className="w-4 h-4 shrink-0" />
-                          <span>تم رفع المذكرة بنجاح (رابط مؤقت مشفّر دقيقتين لكل طالب)</span>
+                          <span>تم رفع المذكرة بنجاح (محمية بالبث المشفّر بدون روابط قابلة للمشاركة)</span>
                         </p>
                         {pdfUploadSummary && (
                           <p className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 tabular-nums">
@@ -2054,15 +2083,17 @@ export const TeacherCoursesPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() =>
-                            void handleOpenTeacherPdf(
+                            handleOpenTeacherPdf(
                               lessonForm.id || 'preview',
+                              lessonForm.title || 'معاينة المذكرة',
                               lessonForm.pdf_url,
-                              'r2'
+                              'r2',
+                              lessonForm.allow_pdf_download
                             )
                           }
                           className="inline-flex items-center gap-1 px-3 h-8 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-xs font-bold hover:border-brand-primary"
                         >
-                          <ExternalLink className="w-3.5 h-3.5 text-brand-primary" />
+                          <Eye className="w-3.5 h-3.5 text-brand-primary" />
                           <span>معاينة</span>
                         </button>
                         <button
@@ -2112,6 +2143,34 @@ export const TeacherCoursesPage: React.FC = () => {
                       />
                     </label>
                   )}
+
+                  {/* Per-Lesson Download Permission Control */}
+                  <div className="rounded-xl border border-zinc-200/80 dark:border-white/[0.08] bg-white/80 dark:bg-zinc-950/40 p-3">
+                    <label className="flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={lessonForm.allow_pdf_download}
+                        onChange={(e) =>
+                          setLessonForm({
+                            ...lessonForm,
+                            allow_pdf_download: e.target.checked,
+                          })
+                        }
+                        className="w-4 h-4 mt-0.5 rounded accent-brand-primary shrink-0"
+                      />
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-extrabold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                          <Download className="w-3.5 h-3.5 text-brand-primary" />
+                          <span>السماح للطالب بتحميل المذكرة PDF (مع علامة مائية مدمجة + بصمة تتبع)</span>
+                        </span>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                          عند إغلاق هذا الخيار (الوضع الافتراضي)، تُفتح المذكرة للقراءة المحمية داخل
+                          قارئ المنصة فقط بدون زر تحميل. وعند تفعيله، يتم دمج اسم ورقم الطالب في
+                          بيكسلات كل صفحة بحيث لا يمكن مسحها.
+                        </p>
+                      </div>
+                    </label>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-1.5">
@@ -2273,6 +2332,27 @@ export const TeacherCoursesPage: React.FC = () => {
           </form>
         )}
       </Modal>
+
+      {previewPdfTarget && (
+        <ProtectedPdfViewerModal
+          open={Boolean(previewPdfTarget)}
+          onClose={() => setPreviewPdfTarget(null)}
+          r2Key={previewPdfTarget.r2Key}
+          lessonId={previewPdfTarget.lessonId}
+          lessonTitle={previewPdfTarget.lessonTitle}
+          allowDownloadHint={previewPdfTarget.allowDownload}
+          studentId={profile?.id || 'teacher'}
+          studentName={profile?.full_name || tenant.brand_name}
+          studentPhone={profile?.phone || 'STAFF'}
+          tenantSlug={tenant.slug}
+          isStaff
+        />
+      )}
+
+      <PdfLeakInspectorModal
+        open={leakInspectorOpen}
+        onClose={() => setLeakInspectorOpen(false)}
+      />
     </div>
   );
 };
