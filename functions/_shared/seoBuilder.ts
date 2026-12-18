@@ -186,6 +186,12 @@ export function buildLandingSeoPayload(
     ...areasList.map((area) => ({ '@type': 'Place', name: area })),
   ];
 
+  const orgLogoUrl = isAbsoluteHttpUrl(tenant.logo_url)
+    ? tenant.logo_url
+    : tenant.theme_key === 'shazly'
+    ? `${origin}/favicon-compass-192.png`
+    : `${origin}/favicon-default-192.png`;
+
   const orgNode: Record<string, unknown> = {
     '@type': 'EducationalOrganization',
     '@id': `${origin}/#organization`,
@@ -193,7 +199,7 @@ export function buildLandingSeoPayload(
     ...(alternateNames.length > 0 ? { alternateName: alternateNames } : {}),
     url: canonicalUrl,
     description,
-    logo: isAbsoluteHttpUrl(tenant.logo_url) ? tenant.logo_url : ogImage,
+    logo: orgLogoUrl,
     areaServed: areaServedNodes,
     ...(seo.city?.trim()
       ? {
@@ -643,6 +649,20 @@ export function renderHeadInjectionHtml(payload: PageSeoPayload, origin?: string
     `<link rel="canonical" href="${escapeHtml(payload.canonicalUrl)}" />`,
     `<link rel="ard" href="${escapeHtml(`${effectiveOrigin}/.well-known/ard.json`)}" type="application/json" />`,
   ];
+
+  if (payload.themeKey === 'shazly') {
+    parts.push(
+      `<link rel="icon" type="image/png" sizes="192x192" href="${escapeHtml(`${effectiveOrigin}/favicon-compass-192.png`)}" />`,
+      `<link rel="icon" type="image/png" sizes="48x48" href="${escapeHtml(`${effectiveOrigin}/favicon-compass-48.png`)}" />`,
+      `<link rel="shortcut icon" href="${escapeHtml(`${effectiveOrigin}/favicon-compass.ico`)}" />`,
+      `<link rel="apple-touch-icon" sizes="180x180" href="${escapeHtml(`${effectiveOrigin}/apple-touch-icon-shazly.png`)}" />`
+    );
+  } else {
+    parts.push(
+      `<link rel="icon" type="image/png" sizes="192x192" href="${escapeHtml(`${effectiveOrigin}/favicon-default-192.png`)}" />`,
+      `<link rel="shortcut icon" href="${escapeHtml(`${effectiveOrigin}/favicon.ico`)}" />`
+    );
+  }
 
   if (payload.keywords) {
     parts.push(`<meta name="keywords" content="${escapeHtml(payload.keywords)}" />`);

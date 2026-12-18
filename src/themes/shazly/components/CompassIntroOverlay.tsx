@@ -6,16 +6,8 @@ import { CompassLogoSVG } from '@/themes/shazly/components/CompassLogoSVG';
 // while skipping smoothly during in-app SPA navigation (e.g., `/login` -> `/`).
 let introPlayedInCurrentLoad = false;
 
-function shouldSkipIntroOnCurrentDevice(): boolean {
-  if (introPlayedInCurrentLoad) return true;
-  if (typeof window === 'undefined') return false;
-  if (window.innerWidth < 768) return true;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return true;
-  return false;
-}
-
 export function hasShazlyIntroPlayed(): boolean {
-  return shouldSkipIntroOnCurrentDevice();
+  return introPlayedInCurrentLoad;
 }
 
 interface CompassIntroOverlayProps {
@@ -37,11 +29,14 @@ export const CompassIntroOverlay: React.FC<CompassIntroOverlayProps> = ({
 
   const [visible, setVisible] = useState<boolean>(() => {
     if (!autoPlay) return false;
-    if (shouldSkipIntroOnCurrentDevice()) {
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
       introPlayedInCurrentLoad = true;
       return false;
     }
-    return true;
+    return !introPlayedInCurrentLoad;
   });
 
   const onCompleteRef = useRef(onComplete);

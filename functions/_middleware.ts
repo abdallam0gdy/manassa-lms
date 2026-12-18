@@ -216,12 +216,14 @@ export async function onRequest(context: CfEventContext): Promise<Response> {
     });
   }
 
-  // Also ensure favicon href reflects shazly theme on very first byte
-  if (payload.themeKey === 'shazly') {
-    const safeLogoHref =
-      tenant.logo_url && /^https?:\/\//i.test(tenant.logo_url.trim())
-        ? tenant.logo_url.trim()
-        : '/favicon-compass.svg?v=2';
+  // Ensure favicon href reflects active tenant on very first byte (strict multi-tenant isolation)
+  const customLogoHref =
+    tenant.logo_url && /^https?:\/\//i.test(tenant.logo_url.trim())
+      ? tenant.logo_url.trim()
+      : null;
+
+  if (customLogoHref || payload.themeKey === 'shazly') {
+    const safeLogoHref = customLogoHref || '/favicon-compass.svg';
     rewriter = rewriter.on('link#app-favicon', {
       element(el) {
         el.setAttribute('href', safeLogoHref);
