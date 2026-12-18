@@ -9,6 +9,8 @@ import {
   LogOut,
   Menu,
   Moon,
+  PanelRightClose,
+  PanelRightOpen,
   Sun,
   User,
   X,
@@ -26,6 +28,25 @@ export const StudentLayout: React.FC = () => {
   const { isDark, toggleMode } = useColorMode();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('manassa_student_sidebar_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleDesktopSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('manassa_student_sidebar_collapsed', next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
 
   useStudentRealtime();
 
@@ -42,33 +63,57 @@ export const StudentLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen flex bg-[#fafafa] dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100">
-      {/* Sleek Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:flex-col lg:w-72 bg-white dark:bg-[#111114] border-l border-zinc-200/80 dark:border-white/[0.08] shrink-0 sticky top-0 h-screen">
-        <div className="h-[72px] px-6 flex items-center gap-3 border-b border-zinc-100 dark:border-white/[0.06]">
-          {tenant.logo_url ? (
-            <img
-              src={tenant.logo_url}
-              alt={tenant.brand_name}
-              className="w-10 h-10 rounded-xl object-cover border border-zinc-200/80 dark:border-white/10 shrink-0"
-            />
-          ) : tenant.theme_key === 'shazly' ? (
-            <div className="w-11 h-11 shrink-0 flex items-center justify-center">
-              <CompassLogoSVG className="w-full h-auto" />
-            </div>
-          ) : (
-            <div className="w-10 h-10 rounded-xl bg-brand-primary text-white flex items-center justify-center shrink-0 shadow-md shadow-brand-primary/20">
-              <GraduationCap className="w-5 h-5" />
-            </div>
-          )}
-          <div className="min-w-0">
-            <p className="font-extrabold tracking-tight text-sm text-zinc-900 dark:text-zinc-50 truncate">
-              {tenant.brand_name}
-            </p>
-            <p className="text-[11px] font-bold text-brand-primary">بوابة الطالب</p>
+      {/* Sleek Desktop Collapsible Sticky Sidebar */}
+      <aside
+        className={`no-print hidden lg:flex lg:flex-col bg-white dark:bg-[#111114] border-l border-zinc-200/80 dark:border-white/[0.08] shrink-0 sticky top-0 self-start h-screen transition-[width] duration-200 ease-out ${
+          sidebarCollapsed ? 'lg:w-20' : 'lg:w-72'
+        }`}
+      >
+        <div
+          className={`h-[72px] flex items-center border-b border-zinc-100 dark:border-white/[0.06] ${
+            sidebarCollapsed ? 'justify-center px-2' : 'justify-between gap-2 px-5'
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            {tenant.logo_url ? (
+              <img
+                src={tenant.logo_url}
+                alt={tenant.brand_name}
+                className="w-10 h-10 rounded-xl object-cover border border-zinc-200/80 dark:border-white/10 shrink-0"
+              />
+            ) : tenant.theme_key === 'shazly' ? (
+              <div className="w-10 h-10 shrink-0 flex items-center justify-center">
+                <CompassLogoSVG className="w-full h-auto" />
+              </div>
+            ) : (
+              <div className="w-10 h-10 rounded-xl bg-brand-primary text-white flex items-center justify-center shrink-0 shadow-md shadow-brand-primary/20">
+                <GraduationCap className="w-5 h-5" />
+              </div>
+            )}
+            {!sidebarCollapsed && (
+              <div className="min-w-0">
+                <p className="font-extrabold tracking-tight text-sm text-zinc-900 dark:text-zinc-50 truncate">
+                  {tenant.brand_name}
+                </p>
+                <p className="text-[11px] font-bold text-brand-primary">بوابة الطالب</p>
+              </div>
+            )}
           </div>
+
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={toggleDesktopSidebar}
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors shrink-0"
+              title="تصغير القائمة الجانبية"
+              aria-label="تصغير القائمة الجانبية"
+            >
+              <PanelRightClose className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
-        <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto">
+        <nav className={`flex-1 space-y-1.5 overflow-y-auto ${sidebarCollapsed ? 'p-2.5' : 'p-4'}`}>
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
@@ -76,8 +121,12 @@ export const StudentLayout: React.FC = () => {
                 key={item.to}
                 to={item.to}
                 end={item.end}
+                title={sidebarCollapsed ? item.label : undefined}
+                aria-label={item.label}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all ${
+                  `flex items-center rounded-xl text-sm font-bold transition-all ${
+                    sidebarCollapsed ? 'justify-center p-3' : 'gap-3 px-4 py-3'
+                  } ${
                     isActive
                       ? 'bg-brand-primary/[0.09] text-brand-primary ring-1 ring-inset ring-brand-primary/20'
                       : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100/70 dark:hover:bg-white/[0.04]'
@@ -85,30 +134,44 @@ export const StudentLayout: React.FC = () => {
                 }
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.label}</span>
+                {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
               </NavLink>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-zinc-100 dark:border-white/[0.06] space-y-2">
+        <div
+          className={`border-t border-zinc-100 dark:border-white/[0.06] space-y-2 ${
+            sidebarCollapsed ? 'p-2.5' : 'p-4'
+          }`}
+        >
           <Link
             to="/"
-            className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-zinc-50 dark:bg-white/[0.04] hover:bg-zinc-100 dark:hover:bg-white/[0.08] text-xs font-bold text-zinc-700 dark:text-zinc-200 transition-colors"
+            title={sidebarCollapsed ? 'الصفحة الرئيسية' : undefined}
+            aria-label="الصفحة الرئيسية"
+            className={`w-full flex items-center rounded-xl bg-zinc-50 dark:bg-white/[0.04] hover:bg-zinc-100 dark:hover:bg-white/[0.08] text-xs font-bold text-zinc-700 dark:text-zinc-200 transition-colors ${
+              sidebarCollapsed ? 'justify-center p-2.5' : 'justify-between px-4 py-2.5'
+            }`}
           >
-            <span className="inline-flex items-center gap-2">
-              <Home className="w-3.5 h-3.5 text-zinc-400" />
-              <span>الصفحة الرئيسية</span>
-            </span>
-            <ExternalLink className="w-3.5 h-3.5 text-brand-primary" />
+            {!sidebarCollapsed && (
+              <span className="inline-flex items-center gap-2">
+                <Home className="w-3.5 h-3.5 text-zinc-400" />
+                <span>الصفحة الرئيسية</span>
+              </span>
+            )}
+            <ExternalLink className="w-4 h-4 text-brand-primary shrink-0" />
           </Link>
           <button
             type="button"
             onClick={() => void handleLogout()}
-            className="w-full flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors"
+            title={sidebarCollapsed ? 'تسجيل الخروج' : undefined}
+            aria-label="تسجيل الخروج"
+            className={`w-full flex items-center rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors ${
+              sidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-4 py-2.5'
+            }`}
           >
-            <LogOut className="w-4 h-4" />
-            <span>تسجيل الخروج</span>
+            <LogOut className="w-4 h-4 shrink-0" />
+            {!sidebarCollapsed && <span>تسجيل الخروج</span>}
           </button>
         </div>
       </aside>
@@ -201,6 +264,19 @@ export const StudentLayout: React.FC = () => {
               aria-label="فتح القائمة"
             >
               <Menu className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={toggleDesktopSidebar}
+              className="hidden lg:inline-flex p-2 rounded-xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#111114] hover:border-brand-primary/50 text-zinc-600 dark:text-zinc-300 transition-colors shrink-0"
+              title={sidebarCollapsed ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية'}
+              aria-label={sidebarCollapsed ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية'}
+            >
+              {sidebarCollapsed ? (
+                <PanelRightOpen className="w-4 h-4" />
+              ) : (
+                <PanelRightClose className="w-4 h-4" />
+              )}
             </button>
             <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50 truncate">
               منصة الطالب التعليمية

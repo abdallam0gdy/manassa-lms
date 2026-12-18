@@ -1,0 +1,19 @@
+# Local-Only Wrangler Template (DO NOT rename to `wrangler.toml` in git!)
+# Keeping `wrangler.toml` out of the repo root ensures Cloudflare Pages Dashboard
+# manages per-teacher Variables and R2 Bindings independently for each deployment.
+#
+# To run Cloudflare Pages Functions locally:
+#   cp wrangler.local.toml.example wrangler.local.toml
+#   npm run build && npx wrangler pages dev dist -c wrangler.local.toml
+
+name = "manassa-lms"
+compatibility_date = "2025-12-01"
+pages_build_output_dir = "dist"
+
+[[r2_buckets]]
+binding = "R2_PUBLIC"
+bucket_name = "manassa-public"
+
+[[r2_buckets]]
+binding = "R2_PRIVATE"
+bucket_name = "manassa-private"
