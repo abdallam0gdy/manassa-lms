@@ -343,9 +343,7 @@ export const ProtectedPdfViewerModal: React.FC<ProtectedPdfViewerModalProps> = (
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
 
-      toast.success(
-        `تم تجهيز وتحميل نسختك المحمية بعلامة مائية مدمجة (كود التتبع: ${output.watermarkCode})`
-      );
+      toast.success('تم تحميل نسختك الخاصة بنجاح');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'تعذر تجهيز النسخة المحمية للتحميل');
     } finally {
@@ -377,8 +375,8 @@ export const ProtectedPdfViewerModal: React.FC<ProtectedPdfViewerModalProps> = (
               <Lock className="w-3 h-3 text-brand-primary" />
               <span>
                 {allowDownload
-                  ? 'مذكرة محمية • التحميل متاح بنسخة موسومة باسمك'
-                  : 'وضع القراءة المحمية فقط (التحميل مغلق من المعلم)'}
+                  ? 'متاح للتحميل بنسخة خاصة بك'
+                  : 'للقراءة داخل المنصة فقط'}
               </span>
             </p>
           </div>
@@ -479,22 +477,11 @@ export const ProtectedPdfViewerModal: React.FC<ProtectedPdfViewerModalProps> = (
 
       {/* Main Protected Canvas Stage */}
       <div className="relative flex-1 overflow-auto flex items-start justify-center p-3 sm:p-6">
-        {/* Dynamic Moving Watermark Overlay (Stays visible even in fullscreen!) */}
-        <div
-          style={{ top: `${watermarkPos.top}%`, left: `${watermarkPos.left}%` }}
-          className="pointer-events-none select-none fixed z-30 max-w-[82%] truncate px-3 py-1 rounded-lg bg-black/35 text-white/55 text-xs sm:text-sm font-extrabold tracking-wide border border-white/10 transition-all duration-1000 ease-in-out"
-        >
-          {watermarkText}
-        </div>
-
         {loading ? (
           <div className="my-auto text-center space-y-3 py-12">
             <Loader2 className="w-10 h-10 animate-spin text-brand-primary mx-auto" />
             <p className="text-sm font-extrabold text-zinc-200">
-              جاري التحقق من جلستك وفك تشفير المذكرة المحمية...
-            </p>
-            <p className="text-xs text-zinc-400">
-              تُعرض المذكرة عبر بث مباشر آمن داخل المنصة فقط
+              جاري فتح المذكرة...
             </p>
           </div>
         ) : error ? (
@@ -520,6 +507,13 @@ export const ProtectedPdfViewerModal: React.FC<ProtectedPdfViewerModalProps> = (
               onContextMenu={(e) => e.preventDefault()}
               className="block max-w-full h-auto"
             />
+            {/* Clean translucent moving watermark inside the page (persists in fullscreen without blocking text) */}
+            <div
+              style={{ top: `${watermarkPos.top}%`, left: `${watermarkPos.left}%` }}
+              className="pointer-events-none select-none absolute z-20 max-w-[75%] truncate px-2 py-0.5 text-zinc-900/20 text-[11px] sm:text-xs font-extrabold tracking-wide transition-all duration-1000 ease-in-out"
+            >
+              {watermarkText}
+            </div>
             {renderingPage && (
               <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
                 <Loader2 className="w-7 h-7 animate-spin text-brand-primary" />

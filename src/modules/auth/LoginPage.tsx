@@ -63,7 +63,7 @@ export const LoginPage: React.FC = () => {
     }
 
     if (isTurnstileEnabled && !turnstileToken) {
-      setErrorMsg('يرجى إتمام التحقق الأمني (أنا لست روبوت) أولاً');
+      setErrorMsg('يرجى انتظار اكتمال التحقق أولاً');
       return;
     }
 
@@ -187,7 +187,7 @@ export const LoginPage: React.FC = () => {
 
             <div className="relative z-10 pt-6 mt-8 border-t border-white/10 flex items-center gap-2 text-[11px] text-zinc-400">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>حماية مزدوجة للجهاز ومنع مشاركة الجلسات تلقائياً</span>
+              <span>حسابك محمي ومرتبط بجهازك الشخصي</span>
             </div>
           </div>
 

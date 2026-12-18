@@ -337,7 +337,7 @@ export const TeacherSettingsPage: React.FC = () => {
 
           <div className="space-y-2">
             <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300">
-              شعار المنصة (رفع مباشر على R2 أو رابط URL)
+              شعار المنصة (صورة أو رابط)
             </label>
             <input
               type="url"
@@ -351,7 +351,7 @@ export const TeacherSettingsPage: React.FC = () => {
               category="branding"
               value={logoUrl || null}
               onChange={(url) => setLogoUrl(url || '')}
-              label="رفع شعار المنصة (WebP عبر R2)"
+              label="رفع شعار المنصة"
               compact
             />
           </div>
@@ -506,7 +506,7 @@ export const TeacherSettingsPage: React.FC = () => {
 
           <div className="space-y-2">
             <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300">
-              صورة المعلم (Hero Photo — رفع R2 أو رابط)
+              صورة المعلم (الصفحة الرئيسية)
             </label>
             <input
               type="url"
@@ -520,7 +520,7 @@ export const TeacherSettingsPage: React.FC = () => {
               category="branding"
               value={teacherPhotoUrl || null}
               onChange={(url) => setTeacherPhotoUrl(url || '')}
-              label="رفع صورة المعلم (WebP عبر R2)"
+              label="رفع صورة المعلم"
               compact
             />
           </div>
@@ -875,7 +875,7 @@ export const TeacherSettingsPage: React.FC = () => {
               category="branding"
               value={seoOgImageUrl || null}
               onChange={(url) => setSeoOgImageUrl(url || '')}
-              label="رفع صورة المشاركة (WebP عبر R2)"
+              label="رفع صورة المشاركة"
               compact
             />
           </div>

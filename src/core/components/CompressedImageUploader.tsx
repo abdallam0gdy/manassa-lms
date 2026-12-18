@@ -182,7 +182,7 @@ export const CompressedImageUploader: React.FC<CompressedImageUploaderProps> = (
               <div className="w-9 h-9 rounded-xl bg-brand-primary/10 text-brand-primary flex items-center justify-center">
                 <Loader2 className="w-4 h-4 animate-spin" />
               </div>
-              <span className="font-bold">جاري ضغط الصورة إلى WebP ورفعها على R2...</span>
+              <span className="font-bold">جاري ضغط ورفع الصورة...</span>
             </>
           ) : compact ? (
             <>
@@ -197,7 +197,7 @@ export const CompressedImageUploader: React.FC<CompressedImageUploaderProps> = (
               <div className="text-center space-y-0.5">
                 <p className="font-bold text-zinc-800 dark:text-zinc-100">{label}</p>
                 <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  اسحب الصورة وأفلتها هنا أو اضغط للاختيار (تُضغط تلقائياً إلى WebP خفيف عبر Cloudflare R2)
+                  اسحب الصورة وأفلتها هنا أو اضغط للاختيار (تُحفظ بأعلى جودة وأقل حجم تلقائياً)
                 </p>
               </div>
             </>
@@ -223,11 +223,11 @@ export const CompressedImageUploader: React.FC<CompressedImageUploaderProps> = (
             <div className="flex-1 min-w-0">
               <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 flex-wrap">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                <span>تم ضغط ورفع الصورة بنجاح (WebP)</span>
+                <span>تم رفع الصورة بنجاح</span>
                 {isPrivateR2Key(value) && (
                   <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-[10px] font-extrabold">
                     <Lock className="w-2.5 h-2.5" />
-                    <span>مشفّرة R2</span>
+                    <span>محمية</span>
                   </span>
                 )}
               </p>

@@ -969,7 +969,7 @@ export const TeacherCoursesPage: React.FC = () => {
             title="فحص أي ملف PDF مسرّب لمعرفة هوية الطالب الذي قام بتحميله"
           >
             <ScanSearch className="w-4 h-4" />
-            <span>كاشف تسريب المذكرات</span>
+            <span>فحص مصدر المذكرة</span>
           </button>
           <Link
             to="/teacher/assessments"
@@ -1746,13 +1746,13 @@ export const TeacherCoursesPage: React.FC = () => {
 
           <div className="space-y-2.5">
             <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300">
-              صورة غلاف الكورس (رفع مباشر على Cloudflare R2 أو رابط خارجي)
+              صورة غلاف الكورس
             </label>
             <CompressedImageUploader
               category="course"
               value={courseForm.thumbnail_url || null}
               onChange={(url) => setCourseForm({ ...courseForm, thumbnail_url: url || '' })}
-              label="رفع غلاف الكورس (يُضغط تلقائياً WebP)"
+              label="رفع غلاف الكورس"
             />
             <input
               type="url"
@@ -2035,7 +2035,7 @@ export const TeacherCoursesPage: React.FC = () => {
                     }`}
                   >
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>رفع محمي على R2</span>
+                    <span>رفع مباشر على المنصة</span>
                   </button>
                   <button
                     type="button"
@@ -2067,7 +2067,7 @@ export const TeacherCoursesPage: React.FC = () => {
                       <div className="min-w-0 space-y-0.5">
                         <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
                           <ShieldCheck className="w-4 h-4 shrink-0" />
-                          <span>تم رفع المذكرة بنجاح (محمية بالبث المشفّر بدون روابط قابلة للمشاركة)</span>
+                          <span>تم رفع المذكرة بنجاح (محمية داخل المنصة)</span>
                         </p>
                         {pdfUploadSummary && (
                           <p className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 tabular-nums">
@@ -2118,7 +2118,7 @@ export const TeacherCoursesPage: React.FC = () => {
                         <>
                           <Loader2 className="w-6 h-6 animate-spin text-brand-primary" />
                           <span className="text-xs font-extrabold text-zinc-700 dark:text-zinc-200">
-                            جاري فحص وضغط ملف الـ PDF ورفعه على التخزين المحمي...
+                            جاري تجهيز ورفع المذكرة...
                           </span>
                         </>
                       ) : (
@@ -2130,7 +2130,7 @@ export const TeacherCoursesPage: React.FC = () => {
                             اضغط لاختيار ملف مذكرة PDF (الحد الأقصى 25 ميجابايت)
                           </span>
                           <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                            يُضغط تلقائياً على جهازك ويُخزن بشكل خاص — لا يمكن للطلاب مشاركة الرابط
+                            يُرفع بشكل خاص ومحمي — يظهر للطلاب المشتركين فقط
                           </span>
                         </>
                       )}
@@ -2161,12 +2161,11 @@ export const TeacherCoursesPage: React.FC = () => {
                       <div className="space-y-0.5">
                         <span className="text-xs font-extrabold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
                           <Download className="w-3.5 h-3.5 text-brand-primary" />
-                          <span>السماح للطالب بتحميل المذكرة PDF (مع علامة مائية مدمجة + بصمة تتبع)</span>
+                          <span>السماح للطالب بتحميل المذكرة PDF</span>
                         </span>
                         <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
-                          عند إغلاق هذا الخيار (الوضع الافتراضي)، تُفتح المذكرة للقراءة المحمية داخل
-                          قارئ المنصة فقط بدون زر تحميل. وعند تفعيله، يتم دمج اسم ورقم الطالب في
-                          بيكسلات كل صفحة بحيث لا يمكن مسحها.
+                          عند إغلاقه (الافتراضي)، تُقرأ المذكرة داخل المنصة فقط. وعند تفعيله، تُدمج
+                          بيانات الطالب وكود التتبع كعلامة مائية على الصفحات.
                         </p>
                       </div>
                     </label>

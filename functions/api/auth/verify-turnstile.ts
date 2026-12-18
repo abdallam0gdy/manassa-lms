@@ -40,7 +40,7 @@ export async function onRequestPost(context: CfEventContext): Promise<Response> 
   const token = (body.token || '').trim();
   if (!token || token.length < 10) {
     return jsonResponse(
-      { success: false, error: 'يرجى إكمال التحقق الأمني ضد البوتات أولاً' },
+      { success: false, error: 'يرجى إتمام التحقق أولاً' },
       400
     );
   }
@@ -60,6 +60,7 @@ export async function onRequestPost(context: CfEventContext): Promise<Response> 
     });
     const outcome = (await verifyRes.json()) as {
       success?: boolean;
+      hostname?: string;
       'error-codes'?: string[];
     };
 
@@ -67,9 +68,26 @@ export async function onRequestPost(context: CfEventContext): Promise<Response> 
       return jsonResponse(
         {
           success: false,
-          error: 'فشل التحقق الأمني ضد البوتات، يرجى إعادة المحاولة',
+          error: 'فشل التحقق، يرجى المحاولة مرة أخرى',
           codes: outcome['error-codes'] || [],
         },
+        403
+      );
+    }
+
+    // Bind token verification strictly to our platform hostname (prevents cross-site token replay)
+    const reqHostname = new URL(request.url).hostname.toLowerCase();
+    const isLocalHost =
+      reqHostname === 'localhost' ||
+      reqHostname === '127.0.0.1' ||
+      reqHostname.endsWith('.localhost');
+    if (
+      !isLocalHost &&
+      outcome.hostname &&
+      outcome.hostname.toLowerCase() !== reqHostname
+    ) {
+      return jsonResponse(
+        { success: false, error: 'رمز التحقق لا يطابق هذا الموقع' },
         403
       );
     }

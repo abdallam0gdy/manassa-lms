@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
 import { useColorMode } from '@/core/hooks/useColorMode';
 
 declare global {
@@ -61,7 +60,7 @@ function loadTurnstileScript(): Promise<void> {
     script.onload = () => resolve();
     script.onerror = () => {
       turnstileScriptPromise = null;
-      reject(new Error('تعذر تحميل أداة التحقق الأمني (Cloudflare Turnstile)'));
+      reject(new Error('تعذر تحميل أداة التحقق، يرجى تحديث الصفحة'));
     };
     document.head.appendChild(script);
   });
@@ -83,7 +82,7 @@ export async function verifyTurnstileTokenOnEdge(
   if (!token || !token.trim()) {
     return {
       ok: false,
-      error: 'يرجى إتمام التحقق الأمني (أنا لست روبوت) قبل المتابعة.',
+      error: 'يرجى إتمام التحقق أولاً قبل المتابعة.',
     };
   }
 
@@ -207,11 +206,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   if (!isTurnstileEnabled) return null;
 
   return (
-    <div className="rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/50 p-3 flex flex-col items-center gap-2">
-      <div className="flex items-center gap-1.5 text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
-        <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-        <span>حماية تلقائية ضد البوتس (Cloudflare Turnstile)</span>
-      </div>
+    <div className="flex flex-col items-center justify-center gap-1.5 py-0.5">
       <div ref={containerRef} className="min-h-[65px] flex items-center justify-center" />
       {loadError && (
         <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 text-center">

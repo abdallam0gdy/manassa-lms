@@ -183,7 +183,7 @@ export const PdfLeakInspectorModal: React.FC<PdfLeakInspectorModalProps> = ({
     <Modal
       open={open}
       onClose={onClose}
-      title="كاشف تسريب المذكرات (الفحص الجنائي)"
+      title="فحص مصدر المذكرة"
       maxWidthClass="max-w-xl"
     >
       <div className="space-y-5">
@@ -193,12 +193,11 @@ export const PdfLeakInspectorModal: React.FC<PdfLeakInspectorModalProps> = ({
           </div>
           <div className="space-y-1 text-xs leading-relaxed">
             <p className="font-extrabold text-zinc-900 dark:text-zinc-50">
-              اكشف هوية الطالب الذي سرّب أي مذكرة PDF في ثوانٍ
+              اعرف الطالب الذي حمّل أو شارك أي مذكرة PDF في ثوانٍ
             </p>
             <p className="text-zinc-600 dark:text-zinc-300">
-              اسحب ملف الـ PDF المسرّب هنا لاستخراج البصمة الجنائية الخفية المدمجة داخله، أو أدخل كود
-              البصمة الظاهر على الصفحات (مثل <span dir="ltr" className="font-mono font-bold">MNS-...</span>)
-              للمطابقة الفورية مع سجل تحميلات المنصة.
+              ارفع ملف المذكرة المسرّبة هنا، أو أدخل كود التتبع الظاهر عليها (مثل{' '}
+              <span dir="ltr" className="font-mono font-bold">MNS-...</span>) لعرض بيانات الطالب كاملة.
             </p>
           </div>
         </div>
@@ -210,7 +209,7 @@ export const PdfLeakInspectorModal: React.FC<PdfLeakInspectorModalProps> = ({
               <>
                 <Loader2 className="w-7 h-7 animate-spin text-brand-primary" />
                 <span className="text-xs font-extrabold text-zinc-700 dark:text-zinc-200">
-                  جاري فحص بيانات الملف والبصمة الجنائية...
+                  جاري فحص بيانات المذكرة...
                 </span>
               </>
             ) : (
@@ -219,10 +218,10 @@ export const PdfLeakInspectorModal: React.FC<PdfLeakInspectorModalProps> = ({
                   <UploadCloud className="w-5 h-5" />
                 </div>
                 <span className="text-sm font-extrabold text-zinc-900 dark:text-zinc-100">
-                  اضغط لرفع ملف المذكرة المسرّبة (PDF)
+                  اختر ملف المذكرة (PDF)
                 </span>
                 <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  يتم الفحص محلياً في متصفحك ثم تُطابق البصمة مع قاعدة بيانات منصتك
+                  فحص فوري داخل المتصفح ومطابقة مباشرة مع سجل منصتك
                 </span>
               </>
             )}
@@ -239,7 +238,7 @@ export const PdfLeakInspectorModal: React.FC<PdfLeakInspectorModalProps> = ({
         {/* Option 2: Manual Watermark Code Lookup */}
         <form onSubmit={handleManualLookup} className="space-y-2">
           <label className="block text-xs font-extrabold text-zinc-700 dark:text-zinc-300">
-            أو ابحث مباشرة بكود البصمة الظاهر على لقطة شاشة (Screenshot):
+            أو ابحث بكود التتبع الظاهر على الصفحة:
           </label>
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
@@ -292,8 +291,8 @@ export const PdfLeakInspectorModal: React.FC<PdfLeakInspectorModalProps> = ({
                       </p>
                       <p className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
                         {report.dbRecord
-                          ? 'موثّق 100% من سجل تحميلات قاعدة البيانات + بصمة الملف'
-                          : 'مستخرج من البصمة الجنائية الخفية داخل ملف الـ PDF'}
+                          ? 'موثّق من سجل التحميلات وكود الملف'
+                          : 'مستخرج من بيانات الملف الداخلية'}
                       </p>
                     </div>
                   </div>
@@ -417,12 +416,12 @@ export const PdfLeakInspectorModal: React.FC<PdfLeakInspectorModalProps> = ({
                 <div className="space-y-1 text-xs leading-relaxed">
                   <p className="font-extrabold text-amber-800 dark:text-amber-300">
                     {report.source === 'file'
-                      ? 'لم يتم العثور على بصمة جنائية رقمية داخل هذا الملف'
-                      : 'لم يُعثر على كود البصمة في سجل التحميلات'}
+                      ? 'لم يتم العثور على بيانات تتبع داخل هذا الملف'
+                      : 'لم يُعثر على هذا الكود في سجل التحميلات'}
                   </p>
                   <p className="text-zinc-600 dark:text-zinc-300">
                     {report.source === 'file'
-                      ? 'قد يكون الملف قد أُعيد طباعته أو تصويره كصور. افحص العلامة المائية المدمجة ببيكسلات أي صفحة واقرأ الكود الظاهر عليها (MNS-...) ثم ابحث عنه في الخانة أعلاه.'
+                      ? 'إذا كان الملف صورة أو لقطة شاشة، اقرأ الكود الظاهر مع العلامة المائية (MNS-...) وابحث عنه في الخانة أعلاه.'
                       : report.dbError || 'تأكد من كتابة الكود بشكل صحيح كما يظهر على الصفحة.'}
                   </p>
                 </div>

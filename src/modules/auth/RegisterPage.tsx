@@ -131,7 +131,7 @@ export const RegisterPage: React.FC = () => {
     }
 
     if (isTurnstileEnabled && !turnstileToken) {
-      setErrorMsg('يرجى إتمام التحقق الأمني (أنا لست روبوت) أولاً');
+      setErrorMsg('يرجى انتظار اكتمال التحقق أولاً');
       return;
     }
 
