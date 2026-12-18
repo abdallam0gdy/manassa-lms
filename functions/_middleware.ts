@@ -48,14 +48,18 @@ function looksLikeStaticFile(pathname: string): boolean {
 
 export async function onRequest(context: CfEventContext): Promise<Response> {
   const { request, env } = context;
+  const url = new URL(request.url);
+  const pathname = url.pathname;
+
+  // 0. Always bypass SEO injection, HTMLRewriter & 301 redirects for Edge API endpoints (/api/*)
+  if (pathname.startsWith('/api/')) {
+    return context.next();
+  }
 
   // Only inspect safe read navigations
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return context.next();
   }
-
-  const url = new URL(request.url);
-  const pathname = url.pathname;
 
   // Resolve tenant once per request (served from Cloudflare Edge Cache ~40m)
   const tenant: EdgeTenant | null = await resolveEdgeTenant(context);

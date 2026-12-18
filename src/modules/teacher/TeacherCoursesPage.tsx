@@ -22,8 +22,10 @@ import {
   PlayCircle,
   Plus,
   Search,
+  ShieldCheck,
   Sparkles,
   Trash2,
+  UploadCloud,
   Users,
   Video,
 } from 'lucide-react';
@@ -40,6 +42,7 @@ import type {
 } from '@/core/types/database';
 import {
   EDUCATION_TYPE_OPTIONS,
+  formatBytesArabic,
   formatEgyptianCurrency,
   getEducationTypeLabel,
   getGradeLabel,
@@ -47,7 +50,14 @@ import {
   GRADE_LEVEL_OPTIONS,
 } from '@/core/utils/egyptianAcademic';
 import { extractCleanYouTubeId } from '@/modules/courses/components/SmartVideoPlayer';
-import { uploadCoursePdfToStorage } from '@/core/utils/pdfStorage';
+import { optimizePdfBeforeUpload } from '@/core/utils/pdfCompression';
+import {
+  deleteStorageObject,
+  getPrivateFileSignedUrl,
+  isPrivateR2Key,
+  uploadPrivatePdf,
+} from '@/core/storage/r2Client';
+import { CompressedImageUploader } from '@/core/components/CompressedImageUploader';
 import { Modal } from '@/core/components/Modal';
 import { SkeletonBlock } from '@/core/components/Skeleton';
 import { useToast } from '@/core/components/ToastProvider';
@@ -74,6 +84,7 @@ interface LessonFormState {
   order_index: number;
   video_provider: VideoProvider;
   video_id: string;
+  max_views: string;
   pdf_source_type: PdfSourceType;
   pdf_url: string;
   prerequisite_assessment_id: string;
@@ -169,6 +180,8 @@ export const TeacherCoursesPage: React.FC = () => {
   const [lessonForm, setLessonForm] = useState<LessonFormState | null>(null);
   const [savingLesson, setSavingLesson] = useState(false);
   const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [pdfUploadSummary, setPdfUploadSummary] = useState<string | null>(null);
+  const [openingPdfId, setOpeningPdfId] = useState<string | null>(null);
 
   const { data: courses = [], isLoading: coursesLoading } = useQuery<Course[]>({
     queryKey: ['teacher-courses', tenant.id],
@@ -504,6 +517,7 @@ export const TeacherCoursesPage: React.FC = () => {
     if (!activeCourse) return;
     const nextOrder =
       lessons.length > 0 ? Math.max(...lessons.map((l) => l.order_index)) + 1 : 1;
+    setPdfUploadSummary(null);
     setLessonForm({
       course_id: activeCourse.id,
       section_title: defaultSectionTitle,
@@ -512,7 +526,8 @@ export const TeacherCoursesPage: React.FC = () => {
       order_index: nextOrder,
       video_provider: 'youtube',
       video_id: '',
-      pdf_source_type: 'external_link',
+      max_views: '',
+      pdf_source_type: 'r2',
       pdf_url: '',
       prerequisite_assessment_id: '',
       min_pass_percentage: 50,
@@ -522,6 +537,12 @@ export const TeacherCoursesPage: React.FC = () => {
   };
 
   const openEditLessonModal = (lesson: Lesson) => {
+    setPdfUploadSummary(null);
+    const inferredPdfType: PdfSourceType = lesson.pdf_source_type
+      ? lesson.pdf_source_type
+      : isPrivateR2Key(lesson.pdf_url)
+      ? 'r2'
+      : 'external_link';
     setLessonForm({
       id: lesson.id,
       course_id: lesson.course_id,
@@ -531,7 +552,11 @@ export const TeacherCoursesPage: React.FC = () => {
       order_index: lesson.order_index,
       video_provider: lesson.video_provider || 'youtube',
       video_id: lesson.video_id,
-      pdf_source_type: lesson.pdf_source_type || 'external_link',
+      max_views:
+        lesson.max_views !== null && lesson.max_views !== undefined
+          ? String(lesson.max_views)
+          : '',
+      pdf_source_type: inferredPdfType,
       pdf_url: lesson.pdf_url || '',
       prerequisite_assessment_id: lesson.prerequisite_assessment_id || '',
       min_pass_percentage: lesson.min_pass_percentage ?? 0,
@@ -552,6 +577,7 @@ export const TeacherCoursesPage: React.FC = () => {
       order_index: nextOrder,
       video_provider: lesson.video_provider,
       video_id: lesson.video_id,
+      max_views: lesson.max_views,
       pdf_source_type: lesson.pdf_source_type,
       pdf_url: lesson.pdf_url,
       prerequisite_assessment_id: null,
@@ -633,9 +659,16 @@ export const TeacherCoursesPage: React.FC = () => {
     }
 
     const cleanPdfUrl = lessonForm.pdf_url.trim();
-    if (cleanPdfUrl && !/^https?:\/\//i.test(cleanPdfUrl)) {
-      toast.error('يرجى إدخال رابط مذكرة صحيح يبدأ بـ https:// (مثل رابط Google Drive)');
-      return;
+    if (cleanPdfUrl) {
+      if (lessonForm.pdf_source_type === 'r2') {
+        if (!isPrivateR2Key(cleanPdfUrl)) {
+          toast.error('يرجى رفع ملف PDF صالح على R2 أو التبديل إلى خيار الرابط الخارجي');
+          return;
+        }
+      } else if (!/^https?:\/\//i.test(cleanPdfUrl)) {
+        toast.error('يرجى إدخال رابط مذكرة صحيح يبدأ بـ https:// (مثل رابط Google Drive)');
+        return;
+      }
     }
 
     const targetOrder = Math.max(1, Number(lessonForm.order_index || 1));
@@ -687,6 +720,18 @@ export const TeacherCoursesPage: React.FC = () => {
           ? extractCleanYouTubeId(lessonForm.video_id)
           : lessonForm.video_id.trim();
 
+      const cleanMaxViewsStr = lessonForm.max_views.trim();
+      let parsedMaxViews: number | null = null;
+      if (cleanMaxViewsStr !== '') {
+        const num = Number(cleanMaxViewsStr);
+        if (!Number.isInteger(num) || num < 1 || num > 100) {
+          toast.error('حد المشاهدات يجب أن يكون رقماً صحيحاً بين 1 و 100 (أو اتركه فارغاً ليكون مفتوحاً)');
+          setSavingLesson(false);
+          return;
+        }
+        parsedMaxViews = num;
+      }
+
       const payload = {
         tenant_id: tenant.id,
         course_id: lessonForm.course_id,
@@ -696,6 +741,7 @@ export const TeacherCoursesPage: React.FC = () => {
         order_index: targetOrder,
         video_provider: lessonForm.video_provider,
         video_id: normalizedVideoId,
+        max_views: parsedMaxViews,
         pdf_source_type: cleanPdfUrl ? lessonForm.pdf_source_type : null,
         pdf_url: cleanPdfUrl || null,
         prerequisite_assessment_id: lessonForm.prerequisite_assessment_id || null,
@@ -788,6 +834,10 @@ export const TeacherCoursesPage: React.FC = () => {
       return;
     }
 
+    if (lesson.pdf_source_type === 'r2' && isPrivateR2Key(lesson.pdf_url)) {
+      void deleteStorageObject('private', lesson.pdf_url!);
+    }
+
     toast.success('تم حذف المحاضرة');
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['teacher-lessons', activeCourse?.id] }),
@@ -796,26 +846,62 @@ export const TeacherCoursesPage: React.FC = () => {
     ]);
   };
 
-  const handleStoragePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleOpenTeacherPdf = async (lessonId: string, pdfUrl: string, pdfSourceType: PdfSourceType | null) => {
+    if (pdfSourceType !== 'r2' && !isPrivateR2Key(pdfUrl)) {
+      window.open(pdfUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    const popup = window.open('about:blank', '_blank');
+    setOpeningPdfId(lessonId);
+    try {
+      const { signedUrl } = await getPrivateFileSignedUrl(pdfUrl, { lessonId });
+      if (popup && !popup.closed) {
+        popup.location.href = signedUrl;
+      } else {
+        window.open(signedUrl, '_blank', 'noopener,noreferrer');
+      }
+    } catch (err) {
+      if (popup && !popup.closed) popup.close();
+      toast.error(err instanceof Error ? err.message : 'تعذر فتح المذكرة المحمية');
+    } finally {
+      setOpeningPdfId(null);
+    }
+  };
+
+  const handleR2PdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !lessonForm) return;
     setUploadingPdf(true);
     try {
-      const url = await uploadCoursePdfToStorage({
-        file,
-        tenantId: tenant.id,
-        enablePdfUploadFlag: tenant.features.enable_pdf_upload,
-      });
+      const optimized = await optimizePdfBeforeUpload(file);
+      const uploaded = await uploadPrivatePdf(optimized.file);
+
+      // Clean up previously uploaded R2 PDF if teacher replaced it
+      if (lessonForm.pdf_source_type === 'r2' && isPrivateR2Key(lessonForm.pdf_url)) {
+        void deleteStorageObject('private', lessonForm.pdf_url);
+      }
+
+      const pagesPart = optimized.pageCount ? ` • ${optimized.pageCount} صفحة` : '';
+      const savingsPart =
+        optimized.wasOptimized && optimized.savingsPercent > 0
+          ? ` (تم ضغطه وتوفير ${optimized.savingsPercent}%)`
+          : '';
+      setPdfUploadSummary(
+        `حجم الملف: ${formatBytesArabic(uploaded.sizeBytes)}${pagesPart}${savingsPart}`
+      );
+
       setLessonForm({
         ...lessonForm,
-        pdf_source_type: 'supabase_storage',
-        pdf_url: url,
+        pdf_source_type: 'r2',
+        pdf_url: uploaded.key,
       });
-      toast.success('تم رفع ملف المذكرة بنجاح');
+      toast.success('تم تحسين ورفع المذكرة المحمية على Cloudflare R2 بنجاح');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'فشل رفع ملف PDF');
     } finally {
       setUploadingPdf(false);
+      e.target.value = '';
     }
   };
 
@@ -1442,16 +1528,41 @@ export const TeacherCoursesPage: React.FC = () => {
                                             </span>
 
                                             {lesson.pdf_url && (
-                                              <a
-                                                href={lesson.pdf_url}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold hover:underline"
+                                              <button
+                                                type="button"
+                                                disabled={openingPdfId === lesson.id}
+                                                onClick={() =>
+                                                  void handleOpenTeacherPdf(
+                                                    lesson.id,
+                                                    lesson.pdf_url!,
+                                                    lesson.pdf_source_type
+                                                  )
+                                                }
+                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-bold hover:underline disabled:opacity-60"
                                               >
-                                                <FileText className="w-3 h-3" />
-                                                <span>مذكرة PDF</span>
+                                                {openingPdfId === lesson.id ? (
+                                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                                ) : lesson.pdf_source_type === 'r2' ||
+                                                  isPrivateR2Key(lesson.pdf_url) ? (
+                                                  <ShieldCheck className="w-3 h-3" />
+                                                ) : (
+                                                  <FileText className="w-3 h-3" />
+                                                )}
+                                                <span>
+                                                  {lesson.pdf_source_type === 'r2' ||
+                                                  isPrivateR2Key(lesson.pdf_url)
+                                                    ? 'مذكرة PDF محمية (R2)'
+                                                    : 'مذكرة PDF (خارجي)'}
+                                                </span>
                                                 <ExternalLink className="w-2.5 h-2.5" />
-                                              </a>
+                                              </button>
+                                            )}
+
+                                            {lesson.max_views !== null && lesson.max_views !== undefined && (
+                                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-700 dark:text-sky-300 font-bold tabular-nums">
+                                                <Eye className="w-3 h-3" />
+                                                <span>حد المشاهدات: {lesson.max_views}</span>
+                                              </span>
                                             )}
 
                                             {prereqExam && (
@@ -1604,27 +1715,24 @@ export const TeacherCoursesPage: React.FC = () => {
             />
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300">
-              رابط صورة غلاف الكورس (اختياري)
+              صورة غلاف الكورس (رفع مباشر على Cloudflare R2 أو رابط خارجي)
             </label>
+            <CompressedImageUploader
+              category="course"
+              value={courseForm.thumbnail_url || null}
+              onChange={(url) => setCourseForm({ ...courseForm, thumbnail_url: url || '' })}
+              label="رفع غلاف الكورس (يُضغط تلقائياً WebP)"
+            />
             <input
               type="url"
               dir="ltr"
-              placeholder="https://images.unsplash.com/..."
+              placeholder="أو الصق رابط صورة خارجي: https://..."
               value={courseForm.thumbnail_url}
               onChange={(e) => setCourseForm({ ...courseForm, thumbnail_url: e.target.value })}
-              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 px-3.5 text-left text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+              className="w-full h-10 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 px-3.5 text-left text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
             />
-            {courseForm.thumbnail_url.trim().startsWith('http') && (
-              <div className="relative aspect-video w-full max-w-xs rounded-xl overflow-hidden border border-zinc-200 dark:border-white/10 bg-zinc-900">
-                <img
-                  src={courseForm.thumbnail_url.trim()}
-                  alt="معاينة غلاف الكورس"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1873,57 +1981,192 @@ export const TeacherCoursesPage: React.FC = () => {
               )}
             </div>
 
-            {/* External Google Drive PDF Link (+ Scaffolded Storage Upload strictly hidden behind enable_pdf_upload) */}
-            <div className="space-y-2">
-              <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300">
-                رابط مذكرة المحاضرة PDF (Google Drive أو رابط خارجي)
-              </label>
-              <input
-                type="url"
-                dir="ltr"
-                placeholder="https://drive.google.com/file/d/..."
-                value={lessonForm.pdf_url}
-                onChange={(e) =>
-                  setLessonForm({
-                    ...lessonForm,
-                    pdf_source_type: 'external_link',
-                    pdf_url: e.target.value,
-                  })
-                }
-                className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 px-3.5 text-left text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
-              />
+            {/* Dual-Mode Lesson PDF Section: Protected R2 Upload OR External Google Drive Link */}
+            <div className="rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50/70 dark:bg-zinc-900/50 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-xs font-extrabold text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5">
+                  <FileText className="w-4 h-4 text-brand-primary" />
+                  <span>مذكرة المحاضرة (PDF — اختياري)</span>
+                </label>
 
-              {tenant.features.enable_pdf_upload && (
-                <div className="flex items-center gap-3 pt-1">
-                  <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 text-xs font-bold hover:bg-zinc-200 dark:hover:bg-zinc-700">
-                    {uploadingPdf ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <FileText className="w-3.5 h-3.5 text-brand-primary" />
-                    )}
-                    <span>أو رفع ملف PDF مباشرة للتخزين السحابي</span>
-                    <input
-                      type="file"
-                      accept="application/pdf"
-                      onChange={handleStoragePdfUpload}
-                      className="hidden"
-                    />
-                  </label>
+                <div className="inline-flex rounded-xl bg-zinc-200/70 dark:bg-zinc-800 p-0.5 text-[11px] font-extrabold">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLessonForm({
+                        ...lessonForm,
+                        pdf_source_type: 'r2',
+                        pdf_url: isPrivateR2Key(lessonForm.pdf_url) ? lessonForm.pdf_url : '',
+                      })
+                    }
+                    className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1 ${
+                      lessonForm.pdf_source_type === 'r2'
+                        ? 'bg-white dark:bg-[#141418] text-brand-primary shadow-sm'
+                        : 'text-zinc-600 dark:text-zinc-400'
+                    }`}
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>رفع محمي على R2</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLessonForm({
+                        ...lessonForm,
+                        pdf_source_type: 'external_link',
+                        pdf_url: /^https?:\/\//i.test(lessonForm.pdf_url)
+                          ? lessonForm.pdf_url
+                          : '',
+                      })
+                    }
+                    className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1 ${
+                      lessonForm.pdf_source_type !== 'r2'
+                        ? 'bg-white dark:bg-[#141418] text-brand-primary shadow-sm'
+                        : 'text-zinc-600 dark:text-zinc-400'
+                    }`}
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>رابط خارجي (Drive)</span>
+                  </button>
+                </div>
+              </div>
+
+              {lessonForm.pdf_source_type === 'r2' ? (
+                <div className="space-y-2.5">
+                  {isPrivateR2Key(lessonForm.pdf_url) ? (
+                    <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.07] p-3 flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                          <ShieldCheck className="w-4 h-4 shrink-0" />
+                          <span>تم رفع المذكرة بنجاح (رابط مؤقت مشفّر دقيقتين لكل طالب)</span>
+                        </p>
+                        {pdfUploadSummary && (
+                          <p className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 tabular-nums">
+                            {pdfUploadSummary}
+                          </p>
+                        )}
+                        <p className="text-[10px] font-mono text-zinc-500 truncate" dir="ltr">
+                          {lessonForm.pdf_url}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleOpenTeacherPdf(
+                              lessonForm.id || 'preview',
+                              lessonForm.pdf_url,
+                              'r2'
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-3 h-8 rounded-lg bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/10 text-xs font-bold hover:border-brand-primary"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 text-brand-primary" />
+                          <span>معاينة</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isPrivateR2Key(lessonForm.pdf_url)) {
+                              void deleteStorageObject('private', lessonForm.pdf_url);
+                            }
+                            setPdfUploadSummary(null);
+                            setLessonForm({ ...lessonForm, pdf_url: '' });
+                          }}
+                          className="inline-flex items-center gap-1 px-3 h-8 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 text-xs font-bold"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>حذف</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <label className="cursor-pointer w-full rounded-xl border-2 border-dashed border-zinc-300 dark:border-white/15 hover:border-brand-primary/60 bg-white dark:bg-zinc-950/50 px-4 py-5 flex flex-col items-center justify-center gap-2 text-center transition-colors">
+                      {uploadingPdf ? (
+                        <>
+                          <Loader2 className="w-6 h-6 animate-spin text-brand-primary" />
+                          <span className="text-xs font-extrabold text-zinc-700 dark:text-zinc-200">
+                            جاري فحص وضغط ملف الـ PDF ورفعه على التخزين المحمي...
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <div className="w-10 h-10 rounded-xl bg-brand-primary/10 text-brand-primary flex items-center justify-center">
+                            <UploadCloud className="w-5 h-5" />
+                          </div>
+                          <span className="text-xs font-extrabold text-zinc-800 dark:text-zinc-100">
+                            اضغط لاختيار ملف مذكرة PDF (الحد الأقصى 25 ميجابايت)
+                          </span>
+                          <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                            يُضغط تلقائياً على جهازك ويُخزن بشكل خاص — لا يمكن للطلاب مشاركة الرابط
+                          </span>
+                        </>
+                      )}
+                      <input
+                        type="file"
+                        accept="application/pdf,.pdf"
+                        disabled={uploadingPdf}
+                        onChange={handleR2PdfUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <input
+                    type="url"
+                    dir="ltr"
+                    placeholder="https://drive.google.com/file/d/..."
+                    value={lessonForm.pdf_url}
+                    onChange={(e) =>
+                      setLessonForm({
+                        ...lessonForm,
+                        pdf_source_type: 'external_link',
+                        pdf_url: e.target.value,
+                      })
+                    }
+                    className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 px-3.5 text-left text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+                  />
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    متوافق مع روابط Google Drive أو أي رابط مباشر يبدأ بـ https://
+                  </p>
                 </div>
               )}
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                وصف وملاحظات المحاضرة
-              </label>
-              <textarea
-                rows={2}
-                placeholder="تفاصيل أو ملاحظات هامة للطالب حول هذه المحاضرة..."
-                value={lessonForm.description}
-                onChange={(e) => setLessonForm({ ...lessonForm, description: e.target.value })}
-                className="w-full rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  وصف وملاحظات المحاضرة
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="تفاصيل أو ملاحظات هامة للطالب حول هذه المحاضرة..."
+                  value={lessonForm.description}
+                  onChange={(e) => setLessonForm({ ...lessonForm, description: e.target.value })}
+                  className="w-full rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  الحد الأقصى للمشاهدات
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  placeholder="مفتوح (بلا حد)"
+                  value={lessonForm.max_views}
+                  onChange={(e) => setLessonForm({ ...lessonForm, max_views: e.target.value })}
+                  className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 px-3.5 text-sm font-extrabold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+                />
+                <p className="text-[10px] text-zinc-500 dark:text-zinc-400 mt-1 leading-snug">
+                  اتركه فارغاً لمشاهدات غير محدودة (تُحسب المشاهدة بعد 20% أو دقيقتين فعلية).
+                </p>
+              </div>
             </div>
 
             {/* Prerequisite Gating Configuration */}

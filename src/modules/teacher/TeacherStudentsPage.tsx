@@ -18,6 +18,7 @@ import {
   Smartphone,
   Trash2,
   Users,
+  Video,
 } from 'lucide-react';
 import { supabase } from '@/core/supabase';
 import { useTenant } from '@/core/tenant/TenantProvider';
@@ -28,6 +29,7 @@ import type {
   Enrollment,
   GradeLevel,
   Profile,
+  StudentWatchAnalyticsItem,
   StudyMode,
   UserDevice,
 } from '@/core/types/database';
@@ -46,6 +48,7 @@ import { Modal } from '@/core/components/Modal';
 import { TableSkeletonRows } from '@/core/components/Skeleton';
 import { useToast } from '@/core/components/ToastProvider';
 import { SubmissionReviewModal } from '@/modules/assessments/SubmissionReviewModal';
+import { formatVideoTime } from '@/modules/courses/components/SmartVideoPlayer';
 
 interface StudentSubmissionItem extends AssessmentSubmission {
   assessments: {
@@ -228,6 +231,56 @@ export const TeacherStudentsPage: React.FC = () => {
       return data as unknown as StudentSubmissionItem[];
     },
   });
+
+  const { data: studentWatchAnalytics = [], isLoading: watchAnalyticsLoading } = useQuery<
+    StudentWatchAnalyticsItem[]
+  >({
+    queryKey: ['teacher-student-watch-analytics', activeStudent?.id],
+    enabled: Boolean(activeStudent?.id),
+    staleTime: 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_student_watch_analytics', {
+        p_student_id: activeStudent!.id,
+      });
+      if (error || !data) return [];
+      return data as StudentWatchAnalyticsItem[];
+    },
+  });
+
+  const handleGrantExtraViews = async (
+    lessonId: string,
+    deltaViews: number,
+    resetViews = false
+  ) => {
+    if (!activeStudent) return;
+    setBusyAction(true);
+    try {
+      const { data, error } = await supabase.rpc('grant_extra_lesson_views', {
+        p_user_id: activeStudent.id,
+        p_lesson_id: lessonId,
+        p_delta_views: deltaViews,
+        p_reset_views: resetViews,
+      });
+      if (error || !data) {
+        toast.error('تعذر تعديل رصيد المشاهدات — تأكد من تشغيل ملف video_watch_analytics.sql');
+        return;
+      }
+      const resp = data as { success: boolean; message?: string };
+      if (!resp.success) {
+        toast.error(resp.message || 'تعذر تعديل رصيد المشاهدات');
+        return;
+      }
+      toast.success(resp.message || 'تم تحديث رصيد المشاهدات بنجاح');
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ['teacher-student-watch-analytics', activeStudent.id],
+        }),
+        queryClient.invalidateQueries({ queryKey: ['course-curriculum'] }),
+      ]);
+    } finally {
+      setBusyAction(false);
+    }
+  };
 
   const openStudentDetails = (student: Profile) => {
     setSelectedStudentId(student.id);
@@ -1070,7 +1123,125 @@ export const TeacherStudentsPage: React.FC = () => {
               )}
             </div>
 
-            {/* Section 4: Student Saved Exam & Homework Solutions History */}
+            {/* Section 4: Student Video Watch Progress & View Limit Controls */}
+            <div className="rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-extrabold flex items-center gap-2 text-zinc-900 dark:text-zinc-50 tabular-nums">
+                  <Video className="w-4 h-4 text-brand-primary" />
+                  <span>تتبع مشاهدة المحاضرات وحد المشاهدات ({studentWatchAnalytics.length})</span>
+                </h4>
+              </div>
+
+              {watchAnalyticsLoading ? (
+                <p className="text-xs text-zinc-400">جاري تحميل إحصائيات المشاهدة...</p>
+              ) : studentWatchAnalytics.length === 0 ? (
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 py-2">
+                  لا توجد محاضرات مسجلة ضمن كورسات هذا الطالب حالياً.
+                </p>
+              ) : (
+                <div className="space-y-2.5 max-h-80 overflow-y-auto pl-1">
+                  {studentWatchAnalytics.map((item) => {
+                    const effectiveLimit =
+                      item.max_views !== null ? item.max_views + item.extra_views_granted : null;
+                    const isExhausted =
+                      effectiveLimit !== null && item.views_consumed >= effectiveLimit;
+                    const pct = Math.min(100, Math.round(Number(item.watch_percentage || 0)));
+
+                    return (
+                      <div
+                        key={item.lesson_id}
+                        className="rounded-xl bg-zinc-50/70 dark:bg-zinc-900/60 border border-zinc-200/80 dark:border-white/[0.08] p-3.5 space-y-2.5"
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-bold text-brand-primary truncate">
+                              {item.course_title}
+                            </p>
+                            <p className="text-xs sm:text-sm font-extrabold text-zinc-900 dark:text-zinc-50 truncate">
+                              #{item.lesson_order} • {item.lesson_title}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${
+                                isExhausted
+                                  ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 ring-1 ring-inset ring-rose-500/20'
+                                  : 'bg-zinc-200/70 dark:bg-white/[0.08] text-zinc-700 dark:text-zinc-200'
+                              }`}
+                            >
+                              {effectiveLimit !== null
+                                ? `مشاهدات: ${item.views_consumed} / ${effectiveLimit}`
+                                : `مشاهدات: ${item.views_consumed} (مفتوح)`}
+                            </span>
+
+                            {item.max_views !== null && (
+                              <button
+                                type="button"
+                                disabled={busyAction}
+                                onClick={() => void handleGrantExtraViews(item.lesson_id, 1, false)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-brand-primary/10 hover:bg-brand-primary text-brand-primary hover:text-white text-[11px] font-extrabold transition-colors disabled:opacity-50"
+                              >
+                                <Plus className="w-3 h-3" />
+                                <span>+1 مشاهدة</span>
+                              </button>
+                            )}
+
+                            {item.views_consumed > 0 && (
+                              <button
+                                type="button"
+                                disabled={busyAction}
+                                onClick={() => void handleGrantExtraViews(item.lesson_id, 0, true)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-zinc-200 dark:border-white/10 hover:border-brand-primary text-zinc-600 dark:text-zinc-300 text-[11px] font-bold transition-colors disabled:opacity-50"
+                                title="إعادة عداد المشاهدات إلى صفر"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                <span>تصفير</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-zinc-500 dark:text-zinc-400 tabular-nums">
+                            <span>
+                              نسبة المشاهدة الفعلية:{' '}
+                              <strong className="text-zinc-900 dark:text-zinc-100">{pct}%</strong>
+                            </span>
+                            <span>
+                              {item.last_position_seconds > 0
+                                ? `توقف عند ${formatVideoTime(item.last_position_seconds)}${
+                                    item.duration_seconds > 0
+                                      ? ` / ${formatVideoTime(item.duration_seconds)}`
+                                      : ''
+                                  }`
+                                : 'لم يشاهد بعد'}
+                            </span>
+                            {item.last_watched_at && (
+                              <span>آخر فتح: {formatArabicDate(item.last_watched_at, true)}</span>
+                            )}
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-zinc-200/80 dark:bg-white/[0.08] overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                pct >= 90
+                                  ? 'bg-emerald-500'
+                                  : pct > 0
+                                  ? 'bg-brand-primary'
+                                  : 'bg-transparent'
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Section 5: Student Saved Exam & Homework Solutions History */}
             <div className="rounded-2xl border border-zinc-200/80 dark:border-white/[0.08] p-4 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-extrabold flex items-center gap-2 text-zinc-900 dark:text-zinc-50 tabular-nums">

@@ -9,17 +9,21 @@ import {
   ChevronDown,
   Clock,
   ExternalLink,
+  Eye,
   FileCheck2,
   FileText,
   KeyRound,
   ListVideo,
+  Loader2,
   Lock,
   Maximize2,
+  MessageCircle,
   Minimize2,
   Play,
   PlayCircle,
   RefreshCw,
   Search,
+  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import { supabase } from '@/core/supabase';
@@ -34,11 +38,22 @@ import type {
 import { CourseViewerSkeleton } from '@/core/components/Skeleton';
 import { Modal } from '@/core/components/Modal';
 import { useToast } from '@/core/components/ToastProvider';
-import { SmartVideoPlayer } from '@/modules/courses/components/SmartVideoPlayer';
+import {
+  formatVideoTime,
+  SmartVideoPlayer,
+  type VideoProgressHeartbeatPayload,
+} from '@/modules/courses/components/SmartVideoPlayer';
 import { RedeemCodeCard } from '@/modules/student/components/RedeemCodeCard';
+import { getPrivateFileSignedUrl, isPrivateR2Key } from '@/core/storage/r2Client';
+import { normalizeEgyptianPhone } from '@/core/utils/egyptianAcademic';
 
 function isSafeExternalUrl(url: string | null | undefined): url is string {
   return Boolean(url && /^https?:\/\//i.test(url.trim()));
+}
+
+function hasAccessiblePdf(lesson: CurriculumLesson | null | undefined): boolean {
+  if (!lesson?.pdf_url) return false;
+  return isSafeExternalUrl(lesson.pdf_url) || isPrivateR2Key(lesson.pdf_url);
 }
 
 export const CourseViewerPage: React.FC = () => {
@@ -52,10 +67,29 @@ export const CourseViewerPage: React.FC = () => {
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [redeemModalOpen, setRedeemModalOpen] = useState(false);
   const [checkingUnlock, setCheckingUnlock] = useState(false);
+  const [openingPdf, setOpeningPdf] = useState(false);
   const [theaterMode, setTheaterMode] = useState(false);
   const [mobileTab, setMobileTab] = useState<'curriculum' | 'details'>('curriculum');
   const [curriculumSearch, setCurriculumSearch] = useState('');
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const [liveProgressByLesson, setLiveProgressByLesson] = useState<
+    Record<
+      string,
+      {
+        watch_percentage: number;
+        views_consumed: number;
+        last_position_seconds: number;
+        duration_seconds: number;
+        limit_reached: boolean;
+      }
+    >
+  >({});
+  // Keeps active session video alive until student switches lessons if they just consumed their final view mid-watch
+  const [activePlaybackSession, setActivePlaybackSession] = useState<{
+    lessonId: string;
+    videoProvider: CurriculumLesson['video_provider'];
+    videoId: string;
+  } | null>(null);
   const recordedViewsRef = useRef<Set<string>>(new Set());
   const prevUnlockStateRef = useRef<{ lessonId: string; unlocked: boolean } | null>(null);
 
@@ -160,6 +194,58 @@ export const CourseViewerPage: React.FC = () => {
     activeLessonIndex >= 0 && activeLessonIndex < lessons.length - 1
       ? lessons[activeLessonIndex + 1]
       : null;
+
+  // Remember unlocked video for current active lesson session so finishing the final view doesn't cut off mid-lecture
+  useEffect(() => {
+    if (activeLesson && activeLesson.is_unlocked && activeLesson.video_id) {
+      setActivePlaybackSession((prev) => {
+        if (prev?.lessonId === activeLesson.id && prev.videoId === activeLesson.video_id) {
+          return prev;
+        }
+        return {
+          lessonId: activeLesson.id,
+          videoProvider: activeLesson.video_provider,
+          videoId: activeLesson.video_id!,
+        };
+      });
+    } else if (!activeLesson || activePlaybackSession?.lessonId !== activeLesson.id) {
+      setActivePlaybackSession(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeLesson?.id, activeLesson?.is_unlocked, activeLesson?.video_id]);
+
+  const getLessonWatchMeta = useCallback(
+    (lesson: CurriculumLesson) => {
+      const live = liveProgressByLesson[lesson.id];
+      const maxViews = lesson.max_views ?? null;
+      const extraViews = lesson.extra_views_granted ?? 0;
+      const effectiveMaxViews = maxViews !== null ? maxViews + extraViews : null;
+      const viewsConsumed = live ? live.views_consumed : lesson.views_consumed ?? 0;
+      const watchPercentage = Math.round(
+        live ? live.watch_percentage : Number(lesson.watch_percentage ?? 0)
+      );
+      const lastPositionSeconds = live
+        ? live.last_position_seconds
+        : lesson.last_position_seconds ?? 0;
+      const remainingViews =
+        effectiveMaxViews !== null ? Math.max(0, effectiveMaxViews - viewsConsumed) : null;
+      const isViewLimitReached = Boolean(
+        lesson.is_view_limit_reached ||
+          (live?.limit_reached && activePlaybackSession?.lessonId !== lesson.id)
+      );
+
+      return {
+        maxViews,
+        effectiveMaxViews,
+        viewsConsumed,
+        remainingViews,
+        watchPercentage,
+        lastPositionSeconds,
+        isViewLimitReached,
+      };
+    },
+    [liveProgressByLesson, activePlaybackSession?.lessonId]
+  );
 
   const unlockedLessonsCount = useMemo(
     () => lessons.filter((l) => l.is_unlocked).length,
@@ -290,18 +376,98 @@ export const CourseViewerPage: React.FC = () => {
     return map;
   }, [assessments]);
 
-  // Passive view recording in `lesson_views` (MVP schema ready for future view-limiting)
+  // Passive fallback view recording (legacy compatibility when video_watch_analytics.sql hasn't run yet)
   const recordPassiveLessonView = useCallback(async () => {
     if (!profile || !activeLesson || !activeLesson.is_unlocked) return;
     if (recordedViewsRef.current.has(activeLesson.id)) return;
     recordedViewsRef.current.add(activeLesson.id);
+  }, [profile, activeLesson]);
 
-    await supabase.from('lesson_views').insert({
-      tenant_id: tenant.id,
-      user_id: profile.id,
-      lesson_id: activeLesson.id,
-    });
-  }, [profile, activeLesson, tenant.id]);
+  // Real-time Video Watch Analytics Heartbeat (Saves resume timestamp, anti-skip watched %, and fair view count)
+  const handleVideoProgressHeartbeat = useCallback(
+    async (payload: VideoProgressHeartbeatPayload) => {
+      if (!profile || !activeLesson) return;
+
+      const { data, error } = await supabase.rpc('sync_lesson_watch_progress', {
+        p_lesson_id: activeLesson.id,
+        p_current_second: payload.currentSecond,
+        p_duration_seconds: payload.durationSeconds,
+        p_bucket_indices: payload.newBuckets,
+        p_session_token: payload.sessionToken,
+      });
+
+      if (error || !data) return;
+
+      const resp = data as {
+        success: boolean;
+        code?: string;
+        views_consumed?: number;
+        effective_max_views?: number | null;
+        watch_percentage?: number;
+        last_position_seconds?: number;
+        duration_seconds?: number;
+        view_just_counted?: boolean;
+        limit_reached?: boolean;
+      };
+
+      if (resp.success) {
+        setLiveProgressByLesson((prev) => ({
+          ...prev,
+          [activeLesson.id]: {
+            watch_percentage: Number(resp.watch_percentage ?? 0),
+            views_consumed: Number(resp.views_consumed ?? 0),
+            last_position_seconds: Number(resp.last_position_seconds ?? payload.currentSecond),
+            duration_seconds: Number(resp.duration_seconds ?? payload.durationSeconds),
+            limit_reached: Boolean(resp.limit_reached),
+          },
+        }));
+
+        if (resp.view_just_counted && resp.effective_max_views !== null && resp.effective_max_views !== undefined) {
+          const remaining = Math.max(0, resp.effective_max_views - (resp.views_consumed ?? 0));
+          toast.info(
+            remaining === 0
+              ? `تم احتساب آخر مشاهدة متاحة لك (${resp.views_consumed} من ${resp.effective_max_views}) — يمكنك إكمال المحاضرة الآن.`
+              : `تم احتساب مشاهدة (${resp.views_consumed} من ${resp.effective_max_views}) — متبقي لك ${remaining} مشاهدة.`
+          );
+        }
+      } else if (resp.code === 'VIEW_LIMIT_REACHED') {
+        setActivePlaybackSession(null);
+        void refetchCurriculum();
+      }
+    },
+    [profile, activeLesson, toast, refetchCurriculum]
+  );
+
+  const handleOpenLessonPdf = async (lesson: CurriculumLesson) => {
+    if (!lesson.pdf_url) return;
+
+    const isProtectedR2 = lesson.pdf_source_type === 'r2' || isPrivateR2Key(lesson.pdf_url);
+    if (!isProtectedR2) {
+      if (isSafeExternalUrl(lesson.pdf_url)) {
+        window.open(lesson.pdf_url, '_blank', 'noopener,noreferrer');
+      }
+      return;
+    }
+
+    // Open blank tab synchronously inside click gesture to avoid mobile Safari/Chrome popup blockers
+    const popup = window.open('about:blank', '_blank');
+    setOpeningPdf(true);
+    try {
+      const { signedUrl } = await getPrivateFileSignedUrl(lesson.pdf_url, {
+        lessonId: lesson.id,
+      });
+      if (popup && !popup.closed) {
+        popup.location.href = signedUrl;
+      } else {
+        window.location.assign(signedUrl);
+      }
+    } catch (err) {
+      if (popup && !popup.closed) popup.close();
+      toast.error(err instanceof Error ? err.message : 'تعذر فتح المذكرة المحمية حالياً');
+    } finally {
+      setOpeningPdf(false);
+    }
+  };
 
   const handleManualUnlockRefresh = async () => {
     setCheckingUnlock(true);
@@ -362,7 +528,7 @@ export const CourseViewerPage: React.FC = () => {
 
   const hasActiveDetails = Boolean(
     activeLesson &&
-      (isSafeExternalUrl(activeLesson.pdf_url) ||
+      (hasAccessiblePdf(activeLesson) ||
         activeLesson.description?.trim() ||
         activeLessonAssessments.length > 0)
   );
@@ -463,6 +629,7 @@ export const CourseViewerPage: React.FC = () => {
                       const isSelected = lesson.id === activeLesson?.id;
                       const linkedExams = assessmentsByLesson.get(lesson.id) || [];
                       const globalNum = globalLessonNumberMap.get(lesson.id) || 1;
+                      const watchMeta = getLessonWatchMeta(lesson);
 
                       return (
                         <div key={lesson.id} className="space-y-1.5">
@@ -527,18 +694,68 @@ export const CourseViewerPage: React.FC = () => {
                                     <span>مجانية</span>
                                   </span>
                                 )}
-                                {isSafeExternalUrl(lesson.pdf_url) && lesson.is_unlocked && (
+                                {hasAccessiblePdf(lesson) && lesson.is_unlocked && (
                                   <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-300 text-[10px] font-bold">
-                                    <FileText className="w-2.5 h-2.5" />
+                                    {lesson.pdf_source_type === 'r2' ||
+                                    isPrivateR2Key(lesson.pdf_url) ? (
+                                      <ShieldCheck className="w-2.5 h-2.5 text-brand-primary" />
+                                    ) : (
+                                      <FileText className="w-2.5 h-2.5" />
+                                    )}
                                     <span>PDF</span>
                                   </span>
                                 )}
                                 {!lesson.is_unlocked && (
                                   <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/20 text-[10px] font-extrabold">
-                                    <span>مغلقة</span>
+                                    <span>
+                                      {lesson.is_view_limit_reached ? 'انتهت المشاهدات' : 'مغلقة'}
+                                    </span>
                                   </span>
                                 )}
+                                {watchMeta.watchPercentage > 0 && (
+                                  <span
+                                    className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${
+                                      watchMeta.watchPercentage >= 90
+                                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                                        : 'bg-sky-500/10 text-sky-700 dark:text-sky-300'
+                                    }`}
+                                  >
+                                    {watchMeta.watchPercentage >= 90 && (
+                                      <CheckCircle2 className="w-2.5 h-2.5" />
+                                    )}
+                                    <span>{watchMeta.watchPercentage}%</span>
+                                  </span>
+                                )}
+                                {!isStaff &&
+                                  !lesson.is_free_preview &&
+                                  watchMeta.effectiveMaxViews !== null && (
+                                    <span
+                                      className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${
+                                        (watchMeta.remainingViews ?? 0) === 0
+                                          ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                                          : 'bg-zinc-100 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-300'
+                                      }`}
+                                    >
+                                      <Eye className="w-2.5 h-2.5" />
+                                      <span>
+                                        {watchMeta.viewsConsumed}/{watchMeta.effectiveMaxViews}
+                                      </span>
+                                    </span>
+                                  )}
                               </div>
+
+                              {watchMeta.watchPercentage > 0 && (
+                                <div className="mt-1.5 h-1 w-full rounded-full bg-zinc-200/70 dark:bg-white/[0.08] overflow-hidden">
+                                  <div
+                                    className={`h-full rounded-full transition-all duration-500 ${
+                                      watchMeta.watchPercentage >= 90
+                                        ? 'bg-emerald-500'
+                                        : 'bg-brand-primary'
+                                    }`}
+                                    style={{ width: `${Math.min(100, watchMeta.watchPercentage)}%` }}
+                                  />
+                                </div>
+                              )}
 
                               {!lesson.is_unlocked && lesson.prerequisite_assessment_title && (
                                 <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold mt-1 tabular-nums leading-snug">
@@ -639,7 +856,10 @@ export const CourseViewerPage: React.FC = () => {
 
   /* Shared Active Lesson Details, PDF Notes & Linked Assessments Card */
   const renderLessonDetailsCard = () => {
-    if (!activeLesson || !activeLesson.is_unlocked) return null;
+    if (!activeLesson || (!activeLesson.is_unlocked && !activeLesson.is_view_limit_reached)) {
+      return null;
+    }
+    const activeWatchMeta = getLessonWatchMeta(activeLesson);
 
     return (
       <div className="surface-card rounded-2xl p-4 sm:p-6 space-y-5">
@@ -662,6 +882,34 @@ export const CourseViewerPage: React.FC = () => {
                     <span>معاينة مجانية</span>
                   </span>
                 )}
+                {!isStaff &&
+                  !activeLesson.is_free_preview &&
+                  activeWatchMeta.effectiveMaxViews !== null && (
+                    <span
+                      className={`inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full tabular-nums ${
+                        (activeWatchMeta.remainingViews ?? 0) === 0
+                          ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300 ring-1 ring-inset ring-rose-500/20'
+                          : 'bg-sky-500/10 text-sky-700 dark:text-sky-300 ring-1 ring-inset ring-sky-500/20'
+                      }`}
+                    >
+                      <Eye className="w-3 h-3" />
+                      <span>
+                        متبقي {activeWatchMeta.remainingViews} من {activeWatchMeta.effectiveMaxViews}{' '}
+                        مشاهدة
+                      </span>
+                    </span>
+                  )}
+                {activeWatchMeta.watchPercentage > 0 && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    <CheckCircle2 className="w-3 h-3" />
+                    <span>شاهدت {activeWatchMeta.watchPercentage}%</span>
+                    {activeWatchMeta.lastPositionSeconds > 5 && (
+                      <span className="opacity-75">
+                        ({formatVideoTime(activeWatchMeta.lastPositionSeconds)})
+                      </span>
+                    )}
+                  </span>
+                )}
               </div>
 
               <h2 className="text-base sm:text-xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50 leading-snug">
@@ -669,20 +917,37 @@ export const CourseViewerPage: React.FC = () => {
               </h2>
             </div>
 
-            {/* External PDF Notes Button */}
-            {isSafeExternalUrl(activeLesson.pdf_url) && (
-              <a
-                href={activeLesson.pdf_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="فتح أو تحميل المذكرة في نافذة جديدة"
-                className="inline-flex items-center justify-center gap-2 px-4 h-10 rounded-full bg-brand-primary text-white hover:opacity-95 font-extrabold text-xs sm:text-sm shadow-md shadow-brand-primary/20 transition-opacity shrink-0"
-              >
-                <FileText className="w-4 h-4" />
-                <span>تحميل / فتح المذكرة</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
+            {/* Protected R2 PDF OR External PDF Notes Button */}
+            {hasAccessiblePdf(activeLesson) &&
+              (activeLesson.pdf_source_type === 'r2' || isPrivateR2Key(activeLesson.pdf_url) ? (
+                <button
+                  type="button"
+                  disabled={openingPdf}
+                  onClick={() => void handleOpenLessonPdf(activeLesson)}
+                  title="إنشاء رابط مؤقت آمن وفتح المذكرة"
+                  className="inline-flex items-center justify-center gap-2 px-4 h-10 rounded-full bg-brand-primary text-white hover:opacity-95 font-extrabold text-xs sm:text-sm shadow-md shadow-brand-primary/20 transition-opacity shrink-0 disabled:opacity-60"
+                >
+                  {openingPdf ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <ShieldCheck className="w-4 h-4" />
+                  )}
+                  <span>{openingPdf ? 'جاري تأمين الرابط...' : 'تحميل / فتح المذكرة'}</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <a
+                  href={activeLesson.pdf_url!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="فتح أو تحميل المذكرة في نافذة جديدة"
+                  className="inline-flex items-center justify-center gap-2 px-4 h-10 rounded-full bg-brand-primary text-white hover:opacity-95 font-extrabold text-xs sm:text-sm shadow-md shadow-brand-primary/20 transition-opacity shrink-0"
+                >
+                  <FileText className="w-4 h-4" />
+                  <span>تحميل / فتح المذكرة</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              ))}
           </div>
 
           {/* Prev / Next Lesson Stepper Bar */}
@@ -801,14 +1066,91 @@ export const CourseViewerPage: React.FC = () => {
       );
     }
 
-    if (activeLesson.is_unlocked && activeLesson.video_id) {
+    const effectiveSessionVideo =
+      activeLesson.is_unlocked && activeLesson.video_id
+        ? {
+            videoProvider: activeLesson.video_provider,
+            videoId: activeLesson.video_id,
+          }
+        : activePlaybackSession && activePlaybackSession.lessonId === activeLesson.id
+        ? {
+            videoProvider: activePlaybackSession.videoProvider,
+            videoId: activePlaybackSession.videoId,
+          }
+        : null;
+
+    if (effectiveSessionVideo) {
       return (
         <SmartVideoPlayer
-          videoProvider={activeLesson.video_provider}
-          videoId={activeLesson.video_id}
+          videoProvider={effectiveSessionVideo.videoProvider}
+          videoId={effectiveSessionVideo.videoId}
           watermarkText={watermarkLabel}
+          initialStartSeconds={activeLesson.last_position_seconds || 0}
           onFirstPlay={recordPassiveLessonView}
+          onProgressHeartbeat={handleVideoProgressHeartbeat}
         />
+      );
+    }
+
+    const activeWatchMeta = getLessonWatchMeta(activeLesson);
+    const whatsappDigits = normalizeEgyptianPhone(
+      tenant.hero_config.whatsapp_number || ''
+    ).replace(/\D/g, '');
+    const whatsappHref = whatsappDigits
+      ? `https://wa.me/${whatsappDigits.startsWith('0') ? `2${whatsappDigits}` : whatsappDigits}?text=${encodeURIComponent(
+          `مرحباً، أطلب إضافة مشاهدة للمحاضرة "${activeLesson.title}" في كورس "${course.title}" — رقمي: ${profile?.phone || ''}`
+        )}`
+      : null;
+
+    /* Dedicated View-Limit Exhausted Lock Screen */
+    if (activeLesson.is_view_limit_reached) {
+      return (
+        <div className="surface-card rounded-2xl sm:rounded-3xl p-6 sm:p-10 text-center space-y-5 border border-rose-500/25">
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-300 ring-1 ring-inset ring-rose-500/20 text-xs font-extrabold">
+            <Eye className="w-3.5 h-3.5" />
+            <span>انتهى رصيد المشاهدات</span>
+          </div>
+
+          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 ring-1 ring-inset ring-rose-500/20 flex items-center justify-center mx-auto">
+            <Lock className="w-7 h-7 sm:w-8 sm:h-8" />
+          </div>
+
+          <div className="space-y-2 max-w-lg mx-auto">
+            <h2 className="text-lg sm:text-xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50">
+              {activeLesson.title}
+            </h2>
+            <p className="text-xs sm:text-sm font-semibold text-rose-700 dark:text-rose-300 leading-relaxed tabular-nums">
+              {activeLesson.lock_reason ||
+                `لقد استنفدت الحد الأقصى لمشاهدات هذه المحاضرة (${activeWatchMeta.viewsConsumed} من ${activeWatchMeta.effectiveMaxViews}).`}
+            </p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              لا تزال مذكرة المحاضرة والامتحانات المرتبطة بها متاحة لك بالأسفل.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {whatsappHref && (
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-6 h-11 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/20 transition-colors"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>طلب مشاهدة إضافية عبر واتساب</span>
+              </a>
+            )}
+            <button
+              type="button"
+              disabled={checkingUnlock}
+              onClick={() => void handleManualUnlockRefresh()}
+              className="inline-flex items-center gap-1.5 px-4 h-11 rounded-full border border-zinc-200 dark:border-white/10 text-xs sm:text-sm font-extrabold hover:border-brand-primary transition-colors"
+            >
+              <RefreshCw className={`w-4 h-4 ${checkingUnlock ? 'animate-spin' : ''}`} />
+              <span>تحديث الرصيد الآن</span>
+            </button>
+          </div>
+        </div>
       );
     }
 
@@ -1008,16 +1350,23 @@ export const CourseViewerPage: React.FC = () => {
                     {activeLesson.title}
                   </h2>
                 </div>
-                {isSafeExternalUrl(activeLesson.pdf_url) && (
-                  <a
-                    href={activeLesson.pdf_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-3 h-8 rounded-full bg-brand-primary text-white text-[11px] font-extrabold shrink-0"
+                {hasAccessiblePdf(activeLesson) && (
+                  <button
+                    type="button"
+                    disabled={openingPdf}
+                    onClick={() => void handleOpenLessonPdf(activeLesson)}
+                    className="inline-flex items-center gap-1 px-3 h-8 rounded-full bg-brand-primary text-white text-[11px] font-extrabold shrink-0 disabled:opacity-60"
                   >
-                    <FileText className="w-3.5 h-3.5" />
+                    {openingPdf ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : activeLesson.pdf_source_type === 'r2' ||
+                      isPrivateR2Key(activeLesson.pdf_url) ? (
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                    ) : (
+                      <FileText className="w-3.5 h-3.5" />
+                    )}
                     <span>المذكرة</span>
-                  </a>
+                  </button>
                 )}
               </div>
 

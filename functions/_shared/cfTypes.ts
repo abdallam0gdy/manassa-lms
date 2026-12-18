@@ -1,10 +1,48 @@
 /**
- * Lightweight ambient types for Cloudflare Pages Functions so `functions/`
- * stays strictly typed without pulling heavy Worker types into the frontend bundle.
+ * Lightweight ambient types for Cloudflare Pages Functions (including Native R2 Bindings)
+ * so `functions/` stays strictly typed without pulling heavy Worker types into the frontend bundle.
  */
 
 export interface CfFetcher {
   fetch(input: Request | string, init?: RequestInit): Promise<Response>;
+}
+
+export interface CfR2HttpMetadata {
+  contentType?: string;
+  contentLanguage?: string;
+  contentDisposition?: string;
+  contentEncoding?: string;
+  cacheControl?: string;
+}
+
+export interface CfR2PutOptions {
+  httpMetadata?: CfR2HttpMetadata;
+  customMetadata?: Record<string, string>;
+}
+
+export interface CfR2Object {
+  key: string;
+  size: number;
+  etag: string;
+  httpEtag: string;
+  httpMetadata?: CfR2HttpMetadata;
+  customMetadata?: Record<string, string>;
+}
+
+export interface CfR2ObjectBody extends CfR2Object {
+  body: ReadableStream<Uint8Array>;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
+export interface CfR2Bucket {
+  put(
+    key: string,
+    value: ReadableStream<Uint8Array> | ArrayBuffer | ArrayBufferView | string | Blob,
+    options?: CfR2PutOptions
+  ): Promise<CfR2Object | null>;
+  get(key: string): Promise<CfR2ObjectBody | null>;
+  head(key: string): Promise<CfR2Object | null>;
+  delete(keys: string | string[]): Promise<void>;
 }
 
 export interface CfEnv {
@@ -15,6 +53,11 @@ export interface CfEnv {
   VITE_SUPABASE_ANON_KEY?: string;
   TENANT_SLUG?: string;
   VITE_TENANT_SLUG?: string;
+  // Cloudflare R2 Native Bindings & Storage Config
+  R2_PUBLIC?: CfR2Bucket;
+  R2_PRIVATE?: CfR2Bucket;
+  R2_PUBLIC_BASE_URL?: string;
+  STORAGE_SIGNING_SECRET?: string;
 }
 
 export interface CfEventContext<Env = CfEnv> {
@@ -64,4 +107,3 @@ export function getDefaultEdgeCache(): CfCache | null {
     return null;
   }
 }
-

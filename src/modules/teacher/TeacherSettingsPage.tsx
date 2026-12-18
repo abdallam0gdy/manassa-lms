@@ -16,6 +16,7 @@ import {
 import { supabase } from '@/core/supabase';
 import { useTenant } from '@/core/tenant/TenantProvider';
 import type { AcademicTrackItem, GradeLevel, TenantSeoConfig } from '@/core/types/database';
+import { CompressedImageUploader } from '@/core/components/CompressedImageUploader';
 import { useToast } from '@/core/components/ToastProvider';
 
 const HEX_COLOR_REGEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
@@ -334,9 +335,9 @@ export const TeacherSettingsPage: React.FC = () => {
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
-              رابط الشعار (Logo URL - اختياري)
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300">
+              شعار المنصة (رفع مباشر على R2 أو رابط URL)
             </label>
             <input
               type="url"
@@ -345,6 +346,13 @@ export const TeacherSettingsPage: React.FC = () => {
               value={logoUrl}
               onChange={(e) => setLogoUrl(e.target.value)}
               className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-left text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary transition-all"
+            />
+            <CompressedImageUploader
+              category="branding"
+              value={logoUrl || null}
+              onChange={(url) => setLogoUrl(url || '')}
+              label="رفع شعار المنصة (WebP عبر R2)"
+              compact
             />
           </div>
         </div>
@@ -496,9 +504,9 @@ export const TeacherSettingsPage: React.FC = () => {
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
-              رابط صورة المعلم (Hero Photo)
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300">
+              صورة المعلم (Hero Photo — رفع R2 أو رابط)
             </label>
             <input
               type="url"
@@ -507,6 +515,13 @@ export const TeacherSettingsPage: React.FC = () => {
               value={teacherPhotoUrl}
               onChange={(e) => setTeacherPhotoUrl(e.target.value)}
               className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-left text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+            />
+            <CompressedImageUploader
+              category="branding"
+              value={teacherPhotoUrl || null}
+              onChange={(url) => setTeacherPhotoUrl(url || '')}
+              label="رفع صورة المعلم (WebP عبر R2)"
+              compact
             />
           </div>
         </div>
@@ -844,9 +859,9 @@ export const TeacherSettingsPage: React.FC = () => {
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
-              رابط صورة المشاركة (OG Image لواتساب وفيسبوك)
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300">
+              صورة المشاركة (OG Image لواتساب وفيسبوك)
             </label>
             <input
               type="url"
@@ -855,6 +870,13 @@ export const TeacherSettingsPage: React.FC = () => {
               value={seoOgImageUrl}
               onChange={(e) => setSeoOgImageUrl(e.target.value)}
               className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-left text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+            />
+            <CompressedImageUploader
+              category="branding"
+              value={seoOgImageUrl || null}
+              onChange={(url) => setSeoOgImageUrl(url || '')}
+              label="رفع صورة المشاركة (WebP عبر R2)"
+              compact
             />
           </div>
         </div>

@@ -1,0 +1,15 @@
+# Cloudflare Pages Local Dev Configuration (used with `npx wrangler pages dev dist`)
+# Production bindings & secrets are configured in Cloudflare Dashboard -> Pages -> Settings -> Bindings & Environment Variables.
+
+name = "manassa-lms"
+compatibility_date = "2025-12-01"
+pages_build_output_dir = "dist"
+
+[[r2_buckets]]
+binding = "R2_PUBLIC"
+bucket_name = "manassa-public"
+
+[[r2_buckets]]
+binding = "R2_PRIVATE"
+bucket_name = "manassa-private"
+

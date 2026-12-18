@@ -5,24 +5,35 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  BookOpenText,
+  CalendarClock,
   CheckCircle2,
+  ChevronDown,
   Clock,
+  Cloud,
   Eye,
   FileCheck2,
+  Flag,
   Loader2,
   Send,
 } from 'lucide-react';
 import { supabase } from '@/core/supabase';
 import { useTenant } from '@/core/tenant/TenantProvider';
 import { useAuth } from '@/core/security/AuthProvider';
-import type { Assessment, SanitizedQuestion } from '@/core/types/database';
+import type {
+  Assessment,
+  AssessmentPassage,
+  SanitizedQuestion,
+} from '@/core/types/database';
 import { LazyThemeShell } from '@/core/tenant/ThemeRegistry';
 import { LoadingScreen } from '@/core/components/LoadingScreen';
 import { Modal } from '@/core/components/Modal';
 import { CompressedImageUploader } from '@/core/components/CompressedImageUploader';
 import { ImageLightbox } from '@/core/components/ImageLightbox';
 import { useToast } from '@/core/components/ToastProvider';
+import { formatArabicDate } from '@/core/utils/egyptianAcademic';
 import { SubmissionReviewModal } from '@/modules/assessments/SubmissionReviewModal';
+import { prepareExamQuestionsForStudent } from '@/modules/assessments/utils/examUtils';
 
 interface DraftAnswerState {
   selected_option_id: string | null;
@@ -37,6 +48,8 @@ interface StartAssessmentRpcResponse {
   course_id?: string;
   attempts_used?: number;
   max_attempts?: number;
+  available_from?: string | null;
+  available_until?: string | null;
   submission?: {
     id: string;
     assessment_id: string;
@@ -46,8 +59,18 @@ interface StartAssessmentRpcResponse {
     server_now?: string;
     remaining_seconds: number | null;
     attempt_number?: number;
+    draft_answers?: Record<
+      string,
+      {
+        selected_option_id?: string | null;
+        essay_text?: string | null;
+        essay_image_url?: string | null;
+      }
+    >;
+    focus_lost_count?: number;
   };
   assessment?: Assessment;
+  passages?: AssessmentPassage[];
   questions?: SanitizedQuestion[];
 }
 
@@ -89,12 +112,20 @@ export const ExamRunnerPage: React.FC = () => {
   const [initError, setInitError] = useState<string | null>(null);
   const [initErrorCode, setInitErrorCode] = useState<string | null>(null);
   const [initCourseId, setInitCourseId] = useState<string | null>(null);
+  const [initScheduleTime, setInitScheduleTime] = useState<string | null>(null);
   const [submissionId, setSubmissionId] = useState<string | null>(null);
   const [attemptNumber, setAttemptNumber] = useState<number>(1);
   const [assessment, setAssessment] = useState<Assessment | null>(null);
+  const [passages, setPassages] = useState<AssessmentPassage[]>([]);
   const [questions, setQuestions] = useState<SanitizedQuestion[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, DraftAnswerState>>({});
+  const [flaggedIds, setFlaggedIds] = useState<Set<string>>(() => new Set());
+  const [navFilter, setNavFilter] = useState<'all' | 'unanswered' | 'flagged'>('all');
+  const [passageCollapsedMobile, setPassageCollapsedMobile] = useState(false);
+  const [passageFontScale, setPassageFontScale] = useState<'sm' | 'base' | 'lg'>('base');
+  const [cloudSavedState, setCloudSavedState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [focusLostCount, setFocusLostCount] = useState<number>(0);
   const [deadlineMs, setDeadlineMs] = useState<number | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
 
@@ -107,6 +138,10 @@ export const ExamRunnerPage: React.FC = () => {
 
   const answersRef = useRef(answers);
   answersRef.current = answers;
+  const focusLostRef = useRef(focusLostCount);
+  focusLostRef.current = focusLostCount;
+  const pendingFocusWarnRef = useRef(false);
+  const draftDirtyRef = useRef(false);
   const autoSubmittedRef = useRef(false);
   const executeSubmitRef = useRef<(isAutoTimerSubmit?: boolean) => Promise<void>>(async () => {});
 
@@ -120,15 +155,22 @@ export const ExamRunnerPage: React.FC = () => {
       setInitError(null);
       setInitErrorCode(null);
       setInitCourseId(null);
+      setInitScheduleTime(null);
       setSubmissionId(null);
       setAssessment(null);
+      setPassages([]);
       setQuestions([]);
       setAnswers({});
+      setFlaggedIds(new Set());
+      setNavFilter('all');
+      setFocusLostCount(0);
+      setCloudSavedState('idle');
       setCurrentIdx(0);
       setDeadlineMs(null);
       setRemainingSeconds(null);
       setResultSummary(null);
       setAutoSubmitFailed(false);
+      draftDirtyRef.current = false;
       autoSubmittedRef.current = false;
 
       const { data, error } = await supabase.rpc('start_or_resume_assessment', {
@@ -147,6 +189,7 @@ export const ExamRunnerPage: React.FC = () => {
       if (!payload.success || !payload.submission || !payload.assessment) {
         setInitErrorCode(payload.code || null);
         setInitCourseId(payload.course_id || null);
+        setInitScheduleTime(payload.available_from || payload.available_until || null);
         setInitError(payload.message || 'غير مسموح بدخول هذا الاختبار حالياً');
         setLoading(false);
         return;
@@ -156,7 +199,17 @@ export const ExamRunnerPage: React.FC = () => {
       setSubmissionId(subId);
       setAttemptNumber(payload.submission.attempt_number || 1);
       setAssessment(payload.assessment);
-      setQuestions(payload.questions || []);
+      setPassages(payload.passages || []);
+      setFocusLostCount(Number(payload.submission.focus_lost_count || 0));
+
+      // Deterministic shuffle keyed by submissionId (keeps passage questions grouped together!)
+      const preparedQuestions = prepareExamQuestionsForStudent(
+        payload.questions || [],
+        subId,
+        Boolean(payload.assessment.shuffle_questions),
+        Boolean(payload.assessment.shuffle_options)
+      );
+      setQuestions(preparedQuestions);
 
       // Anchor live countdown strictly to DB (started_at + duration_minutes - server_now)
       if (payload.assessment.duration_minutes !== null) {
@@ -175,16 +228,44 @@ export const ExamRunnerPage: React.FC = () => {
         setDeadlineMs(null);
       }
 
-      // Restore draft answers from localStorage (survives page refresh & mobile tab reload)
+      // Restore draft answers (merges DB cloud draft + localStorage draft so no answer is ever lost!)
+      const mergedDraft: Record<string, DraftAnswerState> = {};
+      const serverDraft = payload.submission.draft_answers;
+      if (serverDraft && typeof serverDraft === 'object') {
+        Object.entries(serverDraft).forEach(([qId, entry]) => {
+          if (!entry || typeof entry !== 'object') return;
+          mergedDraft[qId] = {
+            selected_option_id: entry.selected_option_id || null,
+            essay_text: entry.essay_text || '',
+            essay_image_url: entry.essay_image_url || null,
+          };
+        });
+      }
+
       try {
         const cached =
           localStorage.getItem(`manassa_exam_draft_${subId}`) ||
           sessionStorage.getItem(`manassa_exam_draft_${subId}`);
         if (cached) {
-          setAnswers(JSON.parse(cached) as Record<string, DraftAnswerState>);
+          const localParsed = JSON.parse(cached) as Record<string, DraftAnswerState>;
+          Object.entries(localParsed).forEach(([qId, entry]) => {
+            if (!entry) return;
+            mergedDraft[qId] = {
+              selected_option_id:
+                entry.selected_option_id ?? mergedDraft[qId]?.selected_option_id ?? null,
+              essay_text: entry.essay_text || mergedDraft[qId]?.essay_text || '',
+              essay_image_url:
+                entry.essay_image_url ?? mergedDraft[qId]?.essay_image_url ?? null,
+            };
+          });
         }
       } catch {
         // Ignore parse errors
+      }
+
+      if (Object.keys(mergedDraft).length > 0) {
+        setAnswers(mergedDraft);
+        toast.info('تم استعادة إجاباتك المحفوظة تلقائياً — يمكنك الاستكمال من حيث توقفت');
       }
 
       setLoading(false);
@@ -196,15 +277,71 @@ export const ExamRunnerPage: React.FC = () => {
     };
   }, [assessmentId]);
 
-  // Persist draft answers in localStorage keyed by submissionId
+  // Persist draft answers in localStorage & mark dirty for cloud auto-save
   useEffect(() => {
-    if (!submissionId) return;
+    if (!submissionId || resultSummary) return;
     try {
       localStorage.setItem(`manassa_exam_draft_${submissionId}`, JSON.stringify(answers));
     } catch {
       // Ignore storage quota errors
     }
-  }, [answers, submissionId]);
+    if (Object.keys(answers).length > 0) {
+      draftDirtyRef.current = true;
+    }
+  }, [answers, submissionId, resultSummary]);
+
+  // Debounced cloud auto-save every 10s so answers survive device switches or crashes
+  const syncDraftToCloud = useCallback(
+    async (explicitFocusCount?: number) => {
+      if (!submissionId || resultSummary) return;
+      setCloudSavedState('saving');
+      const { error } = await supabase.rpc('save_assessment_draft', {
+        p_submission_id: submissionId,
+        p_draft_answers: answersRef.current,
+        p_focus_lost_count: explicitFocusCount ?? focusLostRef.current,
+      });
+      if (!error) {
+        draftDirtyRef.current = false;
+        setCloudSavedState('saved');
+      } else {
+        setCloudSavedState('idle');
+      }
+    },
+    [submissionId, resultSummary]
+  );
+
+  useEffect(() => {
+    if (!submissionId || resultSummary) return;
+    const timer = window.setInterval(() => {
+      if (draftDirtyRef.current) {
+        void syncDraftToCloud();
+      }
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [submissionId, resultSummary, syncDraftToCloud]);
+
+  // Anti-cheat Tab-Switch / Focus-Loss Detection (persists monotonically to DB)
+  useEffect(() => {
+    if (!submissionId || resultSummary) return;
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        const nextCount = focusLostRef.current + 1;
+        focusLostRef.current = nextCount;
+        setFocusLostCount(nextCount);
+        pendingFocusWarnRef.current = true;
+        void syncDraftToCloud(nextCount);
+      } else if (document.visibilityState === 'visible' && pendingFocusWarnRef.current) {
+        pendingFocusWarnRef.current = false;
+        toast.info(
+          `تنبيه: تم رصد مغادرتك نافذة الامتحان (${focusLostRef.current} مرة) ويظهر هذا السجل للمعلم.`
+        );
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [submissionId, resultSummary, syncDraftToCloud, toast]);
 
   const executeSubmit = useCallback(
     async (isAutoTimerSubmit = false) => {
@@ -319,12 +456,77 @@ export const ExamRunnerPage: React.FC = () => {
     };
   }, [deadlineMs, resultSummary]);
 
-  const isQuestionAnswered = useCallback((q: SanitizedQuestion): boolean => {
-    const entry = answers[q.id];
-    if (!entry) return false;
-    if (q.type === 'mcq') return Boolean(entry.selected_option_id);
-    return Boolean(entry.essay_text?.trim() || entry.essay_image_url);
-  }, [answers]);
+  const isQuestionAnswered = useCallback(
+    (q: SanitizedQuestion): boolean => {
+      const entry = answers[q.id];
+      if (!entry) return false;
+      if (q.type === 'mcq' || q.type === 'true_false') return Boolean(entry.selected_option_id);
+      return Boolean(entry.essay_text?.trim() || entry.essay_image_url);
+    },
+    [answers]
+  );
+
+  const toggleFlagQuestion = useCallback((questionId: string) => {
+    setFlaggedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(questionId)) {
+        next.delete(questionId);
+      } else {
+        next.add(questionId);
+      }
+      return next;
+    });
+  }, []);
+
+  const passagesById = useMemo(() => {
+    const map = new Map<string, AssessmentPassage>();
+    passages.forEach((p) => map.set(p.id, p));
+    return map;
+  }, [passages]);
+
+  // Keyboard shortcuts during active exam (RTL ArrowLeft=next, ArrowRight=prev, 1-6=options, F=flag)
+  useEffect(() => {
+    if (loading || !assessment || resultSummary || confirmOpen || questions.length === 0) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
+
+      const currentQ = questions[currentIdx];
+      if (!currentQ) return;
+
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setCurrentIdx((i) => Math.min(questions.length - 1, i + 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setCurrentIdx((i) => Math.max(0, i - 1));
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        toggleFlagQuestion(currentQ.id);
+      } else if (
+        (currentQ.type === 'mcq' || currentQ.type === 'true_false') &&
+        /^[1-6]$/.test(e.key)
+      ) {
+        const idx = Number(e.key) - 1;
+        const opt = (currentQ.options || [])[idx];
+        if (opt) {
+          e.preventDefault();
+          setAnswers((prev) => ({
+            ...prev,
+            [currentQ.id]: {
+              selected_option_id: opt.id,
+              essay_text: prev[currentQ.id]?.essay_text || '',
+              essay_image_url: prev[currentQ.id]?.essay_image_url || null,
+            },
+          }));
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [loading, assessment, resultSummary, confirmOpen, questions, currentIdx, toggleFlagQuestion]);
 
   const answeredCount = useMemo(
     () => questions.filter((q) => isQuestionAnswered(q)).length,
@@ -353,11 +555,24 @@ export const ExamRunnerPage: React.FC = () => {
                 ? 'تم استنفاد المحاولات المتاحة'
                 : initErrorCode === 'TIME_EXPIRED'
                 ? 'انتهى وقت الاختبار'
+                : initErrorCode === 'NOT_YET_OPEN'
+                ? 'لم يحن موعد بدء الاختبار بعد'
+                : initErrorCode === 'EXAM_CLOSED'
+                ? 'تم إغلاق الاختبار'
                 : 'لا يمكن بدء الاختبار'}
             </h2>
             <p className="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed">
               {initError}
             </p>
+            {initScheduleTime && (
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-brand-primary/10 text-brand-primary text-xs font-extrabold tabular-nums">
+                <CalendarClock className="w-4 h-4" />
+                <span>
+                  {initErrorCode === 'NOT_YET_OPEN' ? 'يفتح في: ' : 'أُغلق في: '}
+                  {formatArabicDate(initScheduleTime, true)}
+                </span>
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               {initCourseId ? (
                 <Link
@@ -476,10 +691,22 @@ export const ExamRunnerPage: React.FC = () => {
   }
 
   const activeQuestion = questions[currentIdx];
+  const activePassage = activeQuestion?.passage_id
+    ? passagesById.get(activeQuestion.passage_id) || null
+    : null;
+  const isActiveFlagged = Boolean(activeQuestion && flaggedIds.has(activeQuestion.id));
+
+  const visibleNavItems = questions
+    .map((q, index) => ({ q, index }))
+    .filter(({ q }) => {
+      if (navFilter === 'unanswered') return !isQuestionAnswered(q);
+      if (navFilter === 'flagged') return flaggedIds.has(q.id);
+      return true;
+    });
 
   return (
     <LazyThemeShell themeKey={tenant.theme_key}>
-      <div className="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-8">
         {/* Sticky Distraction-Free Exam Header Bar + Live Progress Track */}
         <div className="sticky top-[66px] sm:top-20 z-30 rounded-2xl bg-white/95 dark:bg-[#111114]/95 backdrop-blur-xl border border-zinc-200/80 dark:border-white/[0.08] shadow-sm overflow-hidden mb-5 sm:mb-6">
           <div className="p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
@@ -491,6 +718,21 @@ export const ExamRunnerPage: React.FC = () => {
                 <span className="px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-[10px] sm:text-[11px] font-bold tabular-nums text-zinc-600 dark:text-zinc-300">
                   المحاولة {attemptNumber} من {assessment.max_attempts}
                 </span>
+                {cloudSavedState !== 'idle' && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[10px] font-bold">
+                    {cloudSavedState === 'saving' ? (
+                      <>
+                        <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                        <span>جاري الحفظ...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Cloud className="w-3 h-3" />
+                        <span>محفوظ تلقائياً</span>
+                      </>
+                    )}
+                  </span>
+                )}
               </div>
               <h1 className="text-sm sm:text-lg font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50 mt-0.5 truncate">
                 {assessment.title}
@@ -569,238 +811,432 @@ export const ExamRunnerPage: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Active Question Card */}
-            <div className="lg:col-span-8 surface-card rounded-2xl p-5 sm:p-8 space-y-6">
-              {activeQuestion && (
-                <>
-                  <div className="flex items-center justify-between gap-2 pb-4 border-b border-zinc-100 dark:border-white/[0.06]">
-                    <div className="flex items-center gap-2">
-                      <span className="px-3 py-1 rounded-full bg-brand-primary text-white text-xs font-extrabold tabular-nums">
-                        السؤال {currentIdx + 1} من {questions.length}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+            {/* Active Question Stage (+ Split-Screen Reading Comprehension Passage when linked!) */}
+            <div
+              className={`${
+                activePassage
+                  ? 'lg:col-span-9 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start'
+                  : 'lg:col-span-8'
+              }`}
+            >
+              {/* Split-Screen Reading Passage Reader */}
+              {activePassage && (
+                <div className="lg:col-span-6 lg:sticky lg:top-40 surface-card rounded-2xl overflow-hidden border border-brand-primary/25">
+                  <div className="px-4 py-3 bg-brand-primary/[0.06] border-b border-brand-primary/15 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPassageCollapsedMobile((prev) => !prev)}
+                      className="flex items-center gap-2 text-right min-w-0 lg:pointer-events-none"
+                    >
+                      <BookOpenText className="w-4 h-4 text-brand-primary shrink-0" />
+                      <span className="text-xs sm:text-sm font-extrabold text-brand-primary truncate">
+                        {activePassage.title}
                       </span>
-                      <span className="px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-xs font-bold text-zinc-600 dark:text-zinc-300">
-                        {activeQuestion.type === 'mcq' ? 'اختيار من متعدد' : 'سؤال مقالي'}
-                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 text-brand-primary lg:hidden transition-transform ${
+                          passageCollapsedMobile ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      {(['sm', 'base', 'lg'] as const).map((sz, i) => (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() => setPassageFontScale(sz)}
+                          className={`w-6 h-6 rounded-md text-[10px] font-extrabold transition-colors ${
+                            passageFontScale === sz
+                              ? 'bg-brand-primary text-white'
+                              : 'bg-white/70 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300'
+                          }`}
+                          title="حجم خط القطعة"
+                        >
+                          {i === 0 ? 'A-' : i === 1 ? 'A' : 'A+'}
+                        </button>
+                      ))}
                     </div>
-                    <span className="px-2.5 py-1 rounded-full bg-brand-primary/[0.08] text-brand-primary ring-1 ring-inset ring-brand-primary/20 text-xs font-extrabold tabular-nums">
-                      {activeQuestion.points} {activeQuestion.points === 1 ? 'درجة' : 'درجات'}
-                    </span>
                   </div>
 
-                  <div className="space-y-4">
-                    <p className="text-base sm:text-lg font-bold text-zinc-950 dark:text-zinc-50 leading-relaxed whitespace-pre-wrap">
-                      {activeQuestion.question_text}
+                  <div
+                    className={`${
+                      passageCollapsedMobile ? 'hidden lg:block' : 'block'
+                    } p-4 sm:p-5 max-h-[55vh] lg:max-h-[65vh] overflow-y-auto space-y-3`}
+                  >
+                    <p
+                      dir="auto"
+                      className={`text-zinc-800 dark:text-zinc-100 whitespace-pre-wrap leading-loose font-medium ${
+                        passageFontScale === 'sm'
+                          ? 'text-xs sm:text-sm'
+                          : passageFontScale === 'lg'
+                          ? 'text-base sm:text-lg'
+                          : 'text-sm sm:text-[15px]'
+                      }`}
+                    >
+                      {activePassage.passage_text}
                     </p>
-
-                    {activeQuestion.question_image_url && (
-                      <div>
-                        <img
-                          src={activeQuestion.question_image_url}
-                          alt="رسم توضيحي للسؤال"
-                          onClick={() => setZoomImage(activeQuestion.question_image_url)}
-                          className="max-h-72 rounded-xl border border-zinc-200 dark:border-white/10 bg-white cursor-zoom-in"
-                        />
-                        <p className="text-[11px] text-zinc-400 mt-1.5">
-                          اضغط على الصورة لتكبيرها بوضوح
-                        </p>
-                      </div>
+                    {activePassage.passage_image_url && (
+                      <img
+                        src={activePassage.passage_image_url}
+                        alt={activePassage.title}
+                        onClick={() => setZoomImage(activePassage.passage_image_url)}
+                        className="max-h-52 rounded-xl border border-zinc-200 dark:border-white/10 bg-white cursor-zoom-in"
+                      />
                     )}
                   </div>
+                </div>
+              )}
 
-                  {/* Interactive Answer Cards */}
-                  {activeQuestion.type === 'mcq' ? (
-                    <div className="space-y-3 pt-2">
-                      {(activeQuestion.options || []).map((opt, optIndex) => {
-                        const selected =
-                          answers[activeQuestion.id]?.selected_option_id === opt.id;
-                        const arabicLetters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() =>
+              {/* Active Question Card */}
+              <div
+                className={`${
+                  activePassage ? 'lg:col-span-6' : ''
+                } surface-card rounded-2xl p-5 sm:p-7 space-y-6`}
+              >
+                {activeQuestion && (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-zinc-100 dark:border-white/[0.06]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-3 py-1 rounded-full bg-brand-primary text-white text-xs font-extrabold tabular-nums">
+                          السؤال {currentIdx + 1} من {questions.length}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-xs font-bold text-zinc-600 dark:text-zinc-300">
+                          {activeQuestion.type === 'mcq'
+                            ? 'اختيار من متعدد'
+                            : activeQuestion.type === 'true_false'
+                            ? 'صح أم خطأ'
+                            : 'سؤال مقالي'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleFlagQuestion(activeQuestion.id)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-extrabold border transition-colors ${
+                            isActiveFlagged
+                              ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              : 'border-zinc-200 dark:border-white/10 text-zinc-500 dark:text-zinc-400 hover:border-amber-500/40 hover:text-amber-600'
+                          }`}
+                          title="تحديد السؤال للمراجعة لاحقاً (اختصار F)"
+                        >
+                          <Flag className={`w-3.5 h-3.5 ${isActiveFlagged ? 'fill-current' : ''}`} />
+                          <span>{isActiveFlagged ? 'محدد للمراجعة' : 'مراجعة'}</span>
+                        </button>
+
+                        <span className="px-2.5 py-1 rounded-full bg-brand-primary/[0.08] text-brand-primary ring-1 ring-inset ring-brand-primary/20 text-xs font-extrabold tabular-nums">
+                          {activeQuestion.points} {activeQuestion.points === 1 ? 'درجة' : 'درجات'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <p
+                        dir="auto"
+                        className="text-base sm:text-lg font-bold text-zinc-950 dark:text-zinc-50 leading-relaxed whitespace-pre-wrap"
+                      >
+                        {activeQuestion.question_text}
+                      </p>
+
+                      {activeQuestion.question_image_url && (
+                        <div>
+                          <img
+                            src={activeQuestion.question_image_url}
+                            alt="رسم توضيحي للسؤال"
+                            onClick={() => setZoomImage(activeQuestion.question_image_url)}
+                            className="max-h-72 rounded-xl border border-zinc-200 dark:border-white/10 bg-white cursor-zoom-in"
+                          />
+                          <p className="text-[11px] text-zinc-400 mt-1.5">
+                            اضغط على الصورة لتكبيرها بوضوح
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Interactive Answer Cards (MCQ & True/False & Essay) */}
+                    {activeQuestion.type === 'true_false' ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                        {(activeQuestion.options || []).map((opt) => {
+                          const selected =
+                            answers[activeQuestion.id]?.selected_option_id === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                setAnswers((prev) => ({
+                                  ...prev,
+                                  [activeQuestion.id]: {
+                                    selected_option_id: opt.id,
+                                    essay_text: '',
+                                    essay_image_url: null,
+                                  },
+                                }))
+                              }
+                              className={`h-16 rounded-2xl border-2 px-5 transition-all flex items-center justify-center gap-2.5 text-base font-extrabold ${
+                                selected
+                                  ? 'border-brand-primary bg-brand-primary/[0.08] text-brand-primary ring-2 ring-brand-primary/25 shadow-sm'
+                                  : 'border-zinc-200/80 dark:border-white/[0.08] hover:border-brand-primary/40 bg-zinc-50/50 dark:bg-zinc-900/40 text-zinc-800 dark:text-zinc-100'
+                              }`}
+                            >
+                              {selected && <CheckCircle2 className="w-5 h-5" />}
+                              <span>{opt.text}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : activeQuestion.type === 'mcq' ? (
+                      <div className="space-y-3 pt-2">
+                        {(activeQuestion.options || []).map((opt, optIndex) => {
+                          const selected =
+                            answers[activeQuestion.id]?.selected_option_id === opt.id;
+                          const arabicLetters = ['أ', 'ب', 'ج', 'د', 'هـ', 'و'];
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                setAnswers((prev) => ({
+                                  ...prev,
+                                  [activeQuestion.id]: {
+                                    selected_option_id: opt.id,
+                                    essay_text: prev[activeQuestion.id]?.essay_text || '',
+                                    essay_image_url:
+                                      prev[activeQuestion.id]?.essay_image_url || null,
+                                  },
+                                }))
+                              }
+                              className={`w-full text-right rounded-2xl border p-4 transition-all flex items-start gap-3.5 ${
+                                selected
+                                  ? 'border-brand-primary bg-brand-primary/[0.06] ring-2 ring-brand-primary/25 shadow-sm'
+                                  : 'border-zinc-200/80 dark:border-white/[0.08] hover:border-brand-primary/40 bg-zinc-50/50 dark:bg-zinc-900/40'
+                              }`}
+                            >
+                              <span
+                                className={`w-8 h-8 rounded-xl text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
+                                  selected
+                                    ? 'bg-brand-primary text-white shadow-sm'
+                                    : 'bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-300'
+                                }`}
+                              >
+                                {arabicLetters[optIndex] || optIndex + 1}
+                              </span>
+                              <div className="flex-1 space-y-2">
+                                <span
+                                  dir="auto"
+                                  className="block text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-50 leading-relaxed"
+                                >
+                                  {opt.text}
+                                </span>
+                                {opt.image_url && (
+                                  <img
+                                    src={opt.image_url}
+                                    alt={opt.text}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setZoomImage(opt.image_url);
+                                    }}
+                                    className="max-h-36 rounded-lg border bg-white cursor-zoom-in"
+                                  />
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="space-y-4 pt-2">
+                        <div>
+                          <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                            اكتب خطوات الإجابة هنا:
+                          </label>
+                          <textarea
+                            rows={5}
+                            dir="auto"
+                            placeholder="اكتب إجابتك بالتفصيل... أو قم بتصوير ورقة الحل وإرفاقها بالأسفل"
+                            value={answers[activeQuestion.id]?.essay_text || ''}
+                            onChange={(e) =>
                               setAnswers((prev) => ({
                                 ...prev,
                                 [activeQuestion.id]: {
-                                  selected_option_id: opt.id,
-                                  essay_text: prev[activeQuestion.id]?.essay_text || '',
+                                  selected_option_id: null,
+                                  essay_text: e.target.value,
                                   essay_image_url:
                                     prev[activeQuestion.id]?.essay_image_url || null,
                                 },
                               }))
                             }
-                            className={`w-full text-right rounded-2xl border p-4 transition-all flex items-start gap-3.5 ${
-                              selected
-                                ? 'border-brand-primary bg-brand-primary/[0.06] ring-2 ring-brand-primary/25 shadow-sm'
-                                : 'border-zinc-200/80 dark:border-white/[0.08] hover:border-brand-primary/40 bg-zinc-50/50 dark:bg-zinc-900/40'
-                            }`}
-                          >
-                            <span
-                              className={`w-8 h-8 rounded-xl text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
-                                selected
-                                  ? 'bg-brand-primary text-white shadow-sm'
-                                  : 'bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-300'
-                              }`}
-                            >
-                              {arabicLetters[optIndex] || optIndex + 1}
-                            </span>
-                            <div className="flex-1 space-y-2">
-                              <span className="block text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-50 leading-relaxed">
-                                {opt.text}
-                              </span>
-                              {opt.image_url && (
-                                <img
-                                  src={opt.image_url}
-                                  alt={opt.text}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setZoomImage(opt.image_url);
-                                  }}
-                                  className="max-h-36 rounded-lg border bg-white cursor-zoom-in"
-                                />
-                              )}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="space-y-4 pt-2">
-                      <div>
-                        <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                          اكتب خطوات الإجابة هنا:
-                        </label>
-                        <textarea
-                          rows={5}
-                          placeholder="اكتب إجابتك بالتفصيل... أو قم بتصوير ورقة الحل وإرفاقها بالأسفل"
-                          value={answers[activeQuestion.id]?.essay_text || ''}
-                          onChange={(e) =>
-                            setAnswers((prev) => ({
-                              ...prev,
-                              [activeQuestion.id]: {
-                                selected_option_id: null,
-                                essay_text: e.target.value,
-                                essay_image_url:
-                                  prev[activeQuestion.id]?.essay_image_url || null,
-                              },
-                            }))
-                          }
-                          className="w-full rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 p-3.5 text-sm font-medium text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary transition-all"
-                        />
-                      </div>
-
-                      {tenant.features.allow_essay_image_upload && profile && (
-                        <div>
-                          <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
-                            أو ارفع صورة واضحة لخطوات الحل بخط يدك (اختياري):
-                          </label>
-                          <CompressedImageUploader
-                            tenantId={tenant.id}
-                            userId={profile.id}
-                            category="essays"
-                            label="تصوير / إرفاق ورقة الحل (تُضغط تلقائياً إلى WebP)"
-                            value={answers[activeQuestion.id]?.essay_image_url || null}
-                            onChange={(url) =>
-                              setAnswers((prev) => ({
-                                ...prev,
-                                [activeQuestion.id]: {
-                                  selected_option_id: null,
-                                  essay_text: prev[activeQuestion.id]?.essay_text || '',
-                                  essay_image_url: url,
-                                },
-                              }))
-                            }
+                            className="w-full rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 p-3.5 text-sm font-medium text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary transition-all"
                           />
                         </div>
+
+                        {tenant.features.allow_essay_image_upload && profile && (
+                          <div>
+                            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                              أو ارفع صورة واضحة لخطوات الحل بخط يدك (اختياري):
+                            </label>
+                            <CompressedImageUploader
+                              tenantId={tenant.id}
+                              userId={profile.id}
+                              category="essays"
+                              label="تصوير / إرفاق ورقة الحل (تُضغط وتُشفّر تلقائياً)"
+                              value={answers[activeQuestion.id]?.essay_image_url || null}
+                              onChange={(url) =>
+                                setAnswers((prev) => ({
+                                  ...prev,
+                                  [activeQuestion.id]: {
+                                    selected_option_id: null,
+                                    essay_text: prev[activeQuestion.id]?.essay_text || '',
+                                    essay_image_url: url,
+                                  },
+                                }))
+                              }
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Next / Prev Navigation */}
+                    <div className="flex items-center justify-between gap-2.5 pt-5 border-t border-zinc-100 dark:border-white/[0.06]">
+                      <button
+                        type="button"
+                        disabled={currentIdx === 0}
+                        onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
+                        className="inline-flex items-center justify-center gap-1.5 px-4 h-11 rounded-full border border-zinc-200 dark:border-white/10 text-xs sm:text-sm font-bold disabled:opacity-40 hover:border-brand-primary/50 transition-colors"
+                      >
+                        <ArrowRight className="w-4 h-4" />
+                        <span>السابق</span>
+                      </button>
+
+                      {currentIdx < questions.length - 1 ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))
+                          }
+                          className="inline-flex items-center justify-center gap-1.5 px-5 h-11 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-bold shadow-md shadow-brand-primary/20 hover:opacity-95 transition-opacity"
+                        >
+                          <span>السؤال التالي</span>
+                          <ArrowLeft className="w-4 h-4" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmOpen(true)}
+                          className="inline-flex items-center justify-center gap-1.5 px-5 h-11 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-emerald-600/20 transition-colors"
+                        >
+                          <Send className="w-4 h-4" />
+                          <span>إنهاء وتسليم</span>
+                        </button>
                       )}
                     </div>
-                  )}
-
-                  {/* Next / Prev Navigation */}
-                  <div className="flex items-center justify-between gap-2.5 pt-5 border-t border-zinc-100 dark:border-white/[0.06]">
-                    <button
-                      type="button"
-                      disabled={currentIdx === 0}
-                      onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                      className="inline-flex items-center justify-center gap-1.5 px-4 h-11 rounded-full border border-zinc-200 dark:border-white/10 text-xs sm:text-sm font-bold disabled:opacity-40 hover:border-brand-primary/50 transition-colors"
-                    >
-                      <ArrowRight className="w-4 h-4" />
-                      <span>السابق</span>
-                    </button>
-
-                    {currentIdx < questions.length - 1 ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))
-                        }
-                        className="inline-flex items-center justify-center gap-1.5 px-5 h-11 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-bold shadow-md shadow-brand-primary/20 hover:opacity-95 transition-opacity"
-                      >
-                        <span>السؤال التالي</span>
-                        <ArrowLeft className="w-4 h-4" />
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmOpen(true)}
-                        className="inline-flex items-center justify-center gap-1.5 px-5 h-11 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-emerald-600/20 transition-colors"
-                      >
-                        <Send className="w-4 h-4" />
-                        <span>إنهاء وتسليم</span>
-                      </button>
-                    )}
-                  </div>
-                </>
-              )}
+                  </>
+                )}
+              </div>
             </div>
 
-            {/* Question Navigator Grid */}
-            <aside className="lg:col-span-4 lg:sticky lg:top-40 surface-card rounded-2xl p-5 space-y-4">
+            {/* Question Navigator Grid with Filter Pills & Flag Indicators */}
+            <aside
+              className={`${
+                activePassage ? 'lg:col-span-3' : 'lg:col-span-4'
+              } lg:sticky lg:top-40 surface-card rounded-2xl p-4 sm:p-5 space-y-4`}
+            >
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50">
                   خريطة الأسئلة
                 </h3>
                 <span className="text-xs font-bold tabular-nums text-zinc-500 dark:text-zinc-400">
-                  تم حل {answeredCount} من {questions.length}
+                  {answeredCount} / {questions.length}
                 </span>
               </div>
 
-              <div className="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-5 gap-2 tabular-nums">
-                {questions.map((q, index) => {
-                  const answered = isQuestionAnswered(q);
-                  const isCurrent = index === currentIdx;
-                  return (
-                    <button
-                      key={q.id}
-                      type="button"
-                      onClick={() => setCurrentIdx(index)}
-                      className={`h-10 rounded-xl text-xs font-extrabold transition-all border ${
-                        isCurrent
-                          ? 'ring-2 ring-brand-primary/30 border-brand-primary bg-brand-primary text-white shadow-sm'
-                          : answered
-                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                          : 'border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50 dark:bg-zinc-900/60 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-white/20'
-                      }`}
-                    >
-                      {index + 1}
-                    </button>
-                  );
-                })}
+              {/* Filter Pills */}
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-900 text-[11px] font-extrabold">
+                <button
+                  type="button"
+                  onClick={() => setNavFilter('all')}
+                  className={`py-1.5 rounded-lg transition-colors ${
+                    navFilter === 'all'
+                      ? 'bg-white dark:bg-zinc-800 text-brand-primary shadow-sm'
+                      : 'text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  الكل ({questions.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNavFilter('unanswered')}
+                  className={`py-1.5 rounded-lg transition-colors ${
+                    navFilter === 'unanswered'
+                      ? 'bg-white dark:bg-zinc-800 text-brand-primary shadow-sm'
+                      : 'text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  متبقي ({questions.length - answeredCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNavFilter('flagged')}
+                  className={`py-1.5 rounded-lg transition-colors ${
+                    navFilter === 'flagged'
+                      ? 'bg-white dark:bg-zinc-800 text-amber-600 dark:text-amber-400 shadow-sm'
+                      : 'text-zinc-500 dark:text-zinc-400'
+                  }`}
+                >
+                  مراجعة ({flaggedIds.size})
+                </button>
               </div>
+
+              {visibleNavItems.length === 0 ? (
+                <p className="text-center text-xs text-zinc-500 py-4">
+                  لا توجد أسئلة ضمن هذا الفلتر حالياً.
+                </p>
+              ) : (
+                <div className="grid grid-cols-5 gap-2 tabular-nums">
+                  {visibleNavItems.map(({ q, index }) => {
+                    const answered = isQuestionAnswered(q);
+                    const flagged = flaggedIds.has(q.id);
+                    const isCurrent = index === currentIdx;
+                    return (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => setCurrentIdx(index)}
+                        className={`relative h-10 rounded-xl text-xs font-extrabold transition-all border ${
+                          isCurrent
+                            ? 'ring-2 ring-brand-primary/30 border-brand-primary bg-brand-primary text-white shadow-sm'
+                            : answered
+                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                            : 'border-zinc-200/80 dark:border-white/[0.08] bg-zinc-50 dark:bg-zinc-900/60 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300 dark:hover:border-white/20'
+                        }`}
+                      >
+                        {index + 1}
+                        {flagged && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute -top-1 -left-1 w-2.5 h-2.5 rounded-full bg-amber-500 ring-2 ring-white dark:ring-zinc-900"
+                          />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               <div className="pt-3 border-t border-zinc-100 dark:border-white/[0.06] flex flex-wrap gap-3 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-brand-primary inline-block" />
-                  <span>السؤال الحالي</span>
+                  <span>الحالي</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" />
-                  <span>تمت الإجابة</span>
+                  <span>محلول</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-zinc-300 dark:bg-zinc-700 inline-block" />
-                  <span>بدون إجابة</span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block" />
+                  <span>للمراجعة</span>
                 </span>
               </div>
             </aside>
@@ -820,6 +1256,13 @@ export const ExamRunnerPage: React.FC = () => {
             لقد قمت بالإجابة على <strong className="text-brand-primary">{answeredCount}</strong> من
             إجمالي <strong>{questions.length}</strong> سؤال.
           </p>
+
+          {flaggedIds.size > 0 && (
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 p-3 text-xs font-bold text-amber-800 dark:text-amber-200 flex items-center gap-2 tabular-nums">
+              <Flag className="w-4 h-4 shrink-0" />
+              <span>لديك ({flaggedIds.size}) سؤال محدد للمراجعة لاحقاً.</span>
+            </div>
+          )}
 
           {answeredCount < questions.length && (
             <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 p-3.5 text-xs font-bold text-amber-800 dark:text-amber-200 flex items-start gap-2 tabular-nums">

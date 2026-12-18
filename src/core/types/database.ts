@@ -3,9 +3,9 @@ export type GradeLevel = '1sec' | '2sec' | '3sec';
 export type EducationType = 'arabic' | 'languages';
 export type StudyMode = 'online' | 'center';
 export type VideoProvider = 'youtube' | 'bunny';
-export type PdfSourceType = 'external_link' | 'supabase_storage';
+export type PdfSourceType = 'external_link' | 'supabase_storage' | 'r2';
 export type AssessmentType = 'exam' | 'homework';
-export type QuestionType = 'mcq' | 'essay';
+export type QuestionType = 'mcq' | 'true_false' | 'essay';
 export type SubmissionStatus = 'in_progress' | 'pending_review' | 'graded';
 
 export interface AcademicTrackItem {
@@ -199,6 +199,29 @@ export interface CurriculumLesson {
   is_free_preview: boolean;
   is_unlocked: boolean;
   lock_reason: string | null;
+  max_views?: number | null;
+  views_consumed?: number;
+  extra_views_granted?: number;
+  last_position_seconds?: number;
+  duration_seconds?: number;
+  watch_percentage?: number;
+  is_view_limit_reached?: boolean;
+}
+
+export interface StudentWatchAnalyticsItem {
+  lesson_id: string;
+  course_id: string;
+  course_title: string;
+  lesson_title: string;
+  lesson_order: number;
+  max_views: number | null;
+  views_consumed: number;
+  extra_views_granted: number;
+  last_position_seconds: number;
+  duration_seconds: number;
+  watched_seconds: number;
+  watch_percentage: number;
+  last_watched_at: string | null;
 }
 
 export interface AccessCode {
@@ -233,8 +256,23 @@ export interface Assessment {
   duration_minutes: number | null;
   max_attempts: number;
   show_correct_answers: boolean;
+  shuffle_questions?: boolean;
+  shuffle_options?: boolean;
+  available_from?: string | null;
+  available_until?: string | null;
   order_index: number;
   created_at: string;
+}
+
+export interface AssessmentPassage {
+  id: string;
+  tenant_id?: string;
+  assessment_id?: string;
+  title: string;
+  passage_text: string;
+  passage_image_url: string | null;
+  order_index: number;
+  created_at?: string;
 }
 
 export interface QuestionOption {
@@ -247,12 +285,14 @@ export interface Question {
   id: string;
   tenant_id: string;
   assessment_id: string;
+  passage_id?: string | null;
   type: QuestionType;
   question_text: string;
   question_image_url: string | null;
   options: QuestionOption[];
   correct_option_id: string | null;
   model_answer_text: string | null;
+  explanation_text?: string | null;
   points: number;
   order_index: number;
 }
@@ -260,6 +300,7 @@ export interface Question {
 export interface SanitizedQuestion {
   id: string;
   type: QuestionType;
+  passage_id?: string | null;
   question_text: string;
   question_image_url: string | null;
   options: QuestionOption[];
@@ -280,6 +321,15 @@ export interface AssessmentSubmission {
   total_score: number;
   max_possible_score: number;
   percentage: number;
+  draft_answers?: Record<
+    string,
+    {
+      selected_option_id?: string | null;
+      essay_text?: string | null;
+      essay_image_url?: string | null;
+    }
+  >;
+  focus_lost_count?: number;
 }
 
 export interface SubmissionAnswer {
@@ -317,6 +367,10 @@ export interface PendingEssayReviewItem {
 export interface SubmissionReviewItem {
   question_id: string;
   type: QuestionType;
+  passage_id?: string | null;
+  passage_title?: string | null;
+  passage_text?: string | null;
+  passage_image_url?: string | null;
   question_text: string;
   question_image_url: string | null;
   options: QuestionOption[];
@@ -324,6 +378,7 @@ export interface SubmissionReviewItem {
   order_index: number;
   correct_option_id: string | null;
   model_answer_text: string | null;
+  explanation_text?: string | null;
   answer_id: string | null;
   selected_option_id: string | null;
   essay_text: string | null;

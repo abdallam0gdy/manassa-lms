@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  AlertTriangle,
+  BookOpenText,
   CheckCircle2,
   Clock,
   HelpCircle,
+  Lightbulb,
   Lock,
   Maximize2,
   MessageSquareText,
@@ -14,6 +17,7 @@ import type { SubmissionReviewResponse } from '@/core/types/database';
 import { Modal } from '@/core/components/Modal';
 import { SkeletonBlock } from '@/core/components/Skeleton';
 import { ImageLightbox } from '@/core/components/ImageLightbox';
+import { PrivateImage } from '@/core/components/PrivateImage';
 import { formatArabicDate } from '@/core/utils/egyptianAcademic';
 
 interface SubmissionReviewModalProps {
@@ -83,17 +87,26 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
             <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-white/[0.08] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <p className="text-xs font-bold text-zinc-500 dark:text-zinc-400">حالة التصحيح</p>
-                {submission.status === 'graded' ? (
-                  <span className="mt-1.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-xs font-extrabold">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>تم التصحيح بالكامل</span>
-                  </span>
-                ) : (
-                  <span className="mt-1.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/20 text-xs font-extrabold">
-                    <Clock className="w-3.5 h-3.5" />
-                    <span>بانتظار تصحيح الأسئلة المقالية</span>
-                  </span>
-                )}
+                <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                  {submission.status === 'graded' ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-xs font-extrabold">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>تم التصحيح بالكامل</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/20 text-xs font-extrabold">
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>بانتظار تصحيح الأسئلة المقالية</span>
+                    </span>
+                  )}
+
+                  {(submission.focus_lost_count || 0) > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-300 ring-1 ring-inset ring-rose-500/20 text-xs font-extrabold tabular-nums">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      <span>مغادرة نافذة الامتحان: {submission.focus_lost_count} مرة</span>
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="flex items-center gap-6 tabular-nums">
@@ -134,7 +147,11 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
                           {idx + 1}
                         </span>
                         <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-300">
-                          {item.type === 'mcq' ? 'اختيار من متعدد' : 'سؤال مقالي'}
+                          {item.type === 'mcq'
+                            ? 'اختيار من متعدد'
+                            : item.type === 'true_false'
+                            ? 'صح أم خطأ'
+                            : 'سؤال مقالي'}
                         </span>
                       </div>
 
@@ -157,7 +174,25 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
                       </div>
                     </div>
 
-                    <p className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-50 leading-relaxed whitespace-pre-wrap">
+                    {item.passage_text && (
+                      <details className="rounded-xl border border-brand-primary/20 bg-brand-primary/[0.04] p-3 text-xs">
+                        <summary className="cursor-pointer font-extrabold text-brand-primary flex items-center gap-1.5">
+                          <BookOpenText className="w-3.5 h-3.5" />
+                          <span>{item.passage_title || 'قطعة الفهم المرتبطة بالسؤال'}</span>
+                        </summary>
+                        <p
+                          dir="auto"
+                          className="mt-2 pt-2 border-t border-brand-primary/15 text-zinc-700 dark:text-zinc-300 whitespace-pre-wrap leading-relaxed"
+                        >
+                          {item.passage_text}
+                        </p>
+                      </details>
+                    )}
+
+                    <p
+                      dir="auto"
+                      className="text-sm sm:text-base font-bold text-zinc-900 dark:text-zinc-50 leading-relaxed whitespace-pre-wrap"
+                    >
                       {item.question_text}
                     </p>
 
@@ -170,7 +205,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
                       />
                     )}
 
-                    {item.type === 'mcq' ? (
+                    {item.type === 'mcq' || item.type === 'true_false' ? (
                       <div className="grid grid-cols-1 gap-2 pt-1">
                         {(item.options || []).map((opt) => {
                           const isSelected = item.selected_option_id === opt.id;
@@ -228,21 +263,19 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
 
                           {item.essay_image_url && (
                             <div className="mt-3">
-                              <button
-                                type="button"
-                                onClick={() => setZoomImage(item.essay_image_url)}
-                                className="group relative inline-block"
-                              >
-                                <img
-                                  src={item.essay_image_url}
+                              <div className="group relative inline-block">
+                                <PrivateImage
+                                  srcOrKey={item.essay_image_url}
                                   alt="صورة حل الطالب"
-                                  className="h-32 rounded-xl border border-zinc-200 dark:border-white/10 object-cover bg-white"
+                                  placeholderClassName="h-32 w-40 rounded-xl"
+                                  className="h-32 rounded-xl border border-zinc-200 dark:border-white/10 object-cover bg-white cursor-zoom-in"
+                                  onClickResolved={(resolvedUrl) => setZoomImage(resolvedUrl)}
                                 />
-                                <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-950/85 text-white text-[11px] font-bold">
+                                <span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-950/85 text-white text-[11px] font-bold">
                                   <Maximize2 className="w-3 h-3" />
                                   <span>تكبير الورقة</span>
                                 </span>
-                              </button>
+                              </div>
                             </div>
                           )}
                         </div>
@@ -270,6 +303,21 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
                             </p>
                           </div>
                         )}
+                      </div>
+                    )}
+
+                    {revealAnswers && item.explanation_text && (
+                      <div className="rounded-xl bg-amber-500/[0.08] border border-amber-500/20 p-3.5">
+                        <p className="text-xs font-extrabold text-amber-800 dark:text-amber-300 flex items-center gap-1.5 mb-1">
+                          <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
+                          <span>تفسير الإجابة:</span>
+                        </p>
+                        <p
+                          dir="auto"
+                          className="text-xs sm:text-sm text-zinc-800 dark:text-zinc-100 whitespace-pre-wrap leading-relaxed"
+                        >
+                          {item.explanation_text}
+                        </p>
                       </div>
                     )}
                   </div>

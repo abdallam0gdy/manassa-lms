@@ -14,6 +14,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import type { VideoProvider } from '@/core/types/database';
+import { generateUuid } from '@/core/security/deviceId';
 
 interface YTPlayerInstance {
   playVideo: () => void;
@@ -124,7 +125,7 @@ export function extractCleanYouTubeId(raw: string): string {
   return trimmed;
 }
 
-function formatVideoTime(seconds: number): string {
+export function formatVideoTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
   const total = Math.floor(seconds);
   const hrs = Math.floor(total / 3600);
@@ -146,27 +147,48 @@ const QUALITY_LABELS: Record<string, string> = {
   medium: '360p',
 };
 
+export interface VideoProgressHeartbeatPayload {
+  currentSecond: number;
+  durationSeconds: number;
+  newBuckets: number[];
+  sessionToken: string;
+  reason: 'interval' | 'pause' | 'ended' | 'unmount';
+}
+
 export interface SmartVideoPlayerProps {
   videoProvider: VideoProvider;
   videoId: string;
   watermarkText: string;
+  initialStartSeconds?: number;
   onFirstPlay?: () => void;
+  onProgressHeartbeat?: (payload: VideoProgressHeartbeatPayload) => void;
 }
 
 export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
   videoProvider,
   videoId,
   watermarkText,
+  initialStartSeconds = 0,
   onFirstPlay,
+  onProgressHeartbeat,
 }) => {
   const wrapperRef = useRef<VendorFullscreenElement | null>(null);
   const playerRef = useRef<YTPlayerInstance | null>(null);
   const hasTriggeredPlayRef = useRef<boolean>(false);
   const onFirstPlayRef = useRef<(() => void) | undefined>(onFirstPlay);
+  const onProgressHeartbeatRef = useRef<
+    ((payload: VideoProgressHeartbeatPayload) => void) | undefined
+  >(onProgressHeartbeat);
+  const sessionTokenRef = useRef<string>(generateUuid());
+  const pendingBucketsRef = useRef<Set<number>>(new Set());
+  const lastPollPosRef = useRef<number | null>(null);
+  const isPlayingRef = useRef<boolean>(false);
+  const initialStartRef = useRef<number>(initialStartSeconds);
   const isSeekingRef = useRef<boolean>(false);
   const speedRef = useRef<number>(1);
   const hideControlsTimerRef = useRef<number | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
+  const resumeBannerTimerRef = useRef<number | null>(null);
 
   const reactId = useId().replace(/:/g, '');
   const containerDomId = `yt-smart-player-${reactId}`;
@@ -187,13 +209,49 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
   const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [actionBadge, setActionBadge] = useState<string | null>(null);
+  const [resumedFromSeconds, setResumedFromSeconds] = useState<number | null>(null);
 
   const isFullscreen = isNativeFullscreen || isPseudoFullscreen;
 
-  // Keep latest callback in ref so parent re-renders NEVER destroy/reload the video player!
+  // Keep latest callbacks in refs so parent re-renders NEVER destroy/reload the video player!
   useEffect(() => {
     onFirstPlayRef.current = onFirstPlay;
   }, [onFirstPlay]);
+
+  useEffect(() => {
+    onProgressHeartbeatRef.current = onProgressHeartbeat;
+  }, [onProgressHeartbeat]);
+
+  useEffect(() => {
+    isPlayingRef.current = isPlaying;
+  }, [isPlaying]);
+
+  const flushProgressHeartbeat = useCallback(
+    (reason: 'interval' | 'pause' | 'ended' | 'unmount') => {
+      if (!onProgressHeartbeatRef.current || !hasTriggeredPlayRef.current) return;
+      const p = playerRef.current;
+      let cur = 0;
+      let dur = 0;
+      try {
+        cur = Math.floor(p?.getCurrentTime?.() || 0);
+        dur = Math.floor(p?.getDuration?.() || 0);
+      } catch {
+        // Player may already be torn down on unmount
+      }
+      const buckets = Array.from(pendingBucketsRef.current);
+      if (reason === 'interval' && buckets.length === 0 && cur === 0) return;
+      pendingBucketsRef.current.clear();
+
+      onProgressHeartbeatRef.current({
+        currentSecond: Math.max(0, cur),
+        durationSeconds: Math.max(0, dur),
+        newBuckets: buckets,
+        sessionToken: sessionTokenRef.current,
+        reason,
+      });
+    },
+    []
+  );
 
   useEffect(() => {
     speedRef.current = speed;
@@ -289,13 +347,20 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
     return () => {
       if (hideControlsTimerRef.current) window.clearTimeout(hideControlsTimerRef.current);
       if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
+      if (resumeBannerTimerRef.current) window.clearTimeout(resumeBannerTimerRef.current);
     };
   }, []);
 
-  // Reset play tracker when lesson videoId changes
+  // Reset play tracker & watch session token when lesson videoId changes
   useEffect(() => {
     hasTriggeredPlayRef.current = false;
+    sessionTokenRef.current = generateUuid();
+    pendingBucketsRef.current.clear();
+    lastPollPosRef.current = null;
+    initialStartRef.current = initialStartSeconds;
+    setResumedFromSeconds(null);
     setIsEnded(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoId]);
 
   // Initialize YouTube IFrame Player API
@@ -358,9 +423,28 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
                 // Ignore
               }
             }
-            setDuration(event.target.getDuration() || 0);
+            const readyDur = event.target.getDuration() || 0;
+            setDuration(readyDur);
             setVolume(event.target.getVolume?.() ?? 100);
             setIsMuted(event.target.isMuted?.() ?? false);
+
+            // Auto-resume playback from saved timestamp when meaningful (> 5s and not near the very end)
+            const resumeSec = Math.floor(initialStartRef.current || 0);
+            if (resumeSec > 5 && (readyDur === 0 || resumeSec < readyDur - 15)) {
+              try {
+                event.target.seekTo(resumeSec, true);
+                setCurrentTime(resumeSec);
+                setResumedFromSeconds(resumeSec);
+                if (resumeBannerTimerRef.current) {
+                  window.clearTimeout(resumeBannerTimerRef.current);
+                }
+                resumeBannerTimerRef.current = window.setTimeout(() => {
+                  setResumedFromSeconds(null);
+                }, 9000);
+              } catch {
+                // Ignore seek error on ready
+              }
+            }
             setReady(true);
           },
           onStateChange: (event) => {
@@ -371,6 +455,7 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
               setIsEnded(false);
               setIsBuffering(false);
               setDuration(event.target.getDuration() || 0);
+              lastPollPosRef.current = event.target.getCurrentTime() || 0;
               if (!hasTriggeredPlayRef.current) {
                 hasTriggeredPlayRef.current = true;
                 onFirstPlayRef.current?.();
@@ -378,12 +463,17 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
             } else if (state === YT.PlayerState.PAUSED) {
               setIsPlaying(false);
               setIsBuffering(false);
+              flushProgressHeartbeat('pause');
             } else if (state === YT.PlayerState.ENDED) {
               setIsPlaying(false);
               setIsEnded(true);
               setIsBuffering(false);
               const d = event.target.getDuration() || 0;
-              if (d > 0) setCurrentTime(d);
+              if (d > 0) {
+                setCurrentTime(d);
+                pendingBucketsRef.current.add(Math.floor(Math.max(0, d - 1) / 10));
+              }
+              flushProgressHeartbeat('ended');
             } else if (state === YT.PlayerState.BUFFERING) {
               setIsBuffering(true);
             }
@@ -393,6 +483,7 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
     });
 
     return () => {
+      flushProgressHeartbeat('unmount');
       cancelled = true;
       if (playerRef.current) {
         try {
@@ -403,21 +494,59 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
         playerRef.current = null;
       }
     };
-  }, [videoProvider, videoId, containerDomId]);
+  }, [videoProvider, videoId, containerDomId, flushProgressHeartbeat]);
 
-  // Poll current playback time smoothly (pauses updates while user drags seek slider!)
+  // Poll current playback time smoothly & collect genuine non-skipped 10-second watched buckets
   useEffect(() => {
     if (videoProvider !== 'youtube' || !ready) return;
     const interval = window.setInterval(() => {
       if (isSeekingRef.current) return;
       if (playerRef.current && typeof playerRef.current.getCurrentTime === 'function') {
-        setCurrentTime(playerRef.current.getCurrentTime() || 0);
+        const nowPos = playerRef.current.getCurrentTime() || 0;
+        setCurrentTime(nowPos);
         const d = playerRef.current.getDuration() || 0;
         if (d > 0) setDuration(d);
+
+        if (isPlayingRef.current) {
+          const prevPos = lastPollPosRef.current;
+          // Only count genuine sequential playback (delta <= 2.5s per 450ms tick covers up to 2x speed, ignores seeks!)
+          if (prevPos !== null && nowPos > prevPos && nowPos - prevPos <= 2.5) {
+            pendingBucketsRef.current.add(Math.floor(nowPos / 10));
+          }
+          lastPollPosRef.current = nowPos;
+        }
       }
     }, 450);
     return () => window.clearInterval(interval);
   }, [videoProvider, ready]);
+
+  // Periodic 15-second watch heartbeat + reliable flush on tab hide / page close
+  useEffect(() => {
+    if (videoProvider !== 'youtube' || !ready) return;
+
+    const heartbeatTimer = window.setInterval(() => {
+      if (isPlayingRef.current) {
+        flushProgressHeartbeat('interval');
+      }
+    }, 15_000);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        flushProgressHeartbeat('pause');
+      }
+    };
+    const handlePageHide = () => {
+      flushProgressHeartbeat('unmount');
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      window.clearInterval(heartbeatTimer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [videoProvider, ready, flushProgressHeartbeat]);
 
   const togglePlay = useCallback(() => {
     if (!playerRef.current || !ready) return;
@@ -727,6 +856,33 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
       {actionBadge && (
         <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 rounded-full bg-black/75 text-white text-xs sm:text-sm font-extrabold backdrop-blur-sm border border-white/15">
           {actionBadge}
+        </div>
+      )}
+
+      {/* Auto-Resume Banner ("تم الاستكمال من MM:SS" + quick restart button) */}
+      {resumedFromSeconds !== null && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          onPointerUp={(e) => e.stopPropagation()}
+          className="absolute top-3 right-3 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/80 backdrop-blur-md border border-white/15 text-white text-[11px] sm:text-xs font-bold shadow-lg"
+        >
+          <span className="tabular-nums">
+            تم الاستكمال من {formatVideoTime(resumedFromSeconds)}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (playerRef.current && ready) {
+                playerRef.current.seekTo(0, true);
+                setCurrentTime(0);
+                lastPollPosRef.current = 0;
+              }
+              setResumedFromSeconds(null);
+            }}
+            className="px-2 py-0.5 rounded-full bg-brand-primary text-white text-[10px] font-extrabold hover:opacity-90"
+          >
+            من البداية
+          </button>
         </div>
       )}
 
