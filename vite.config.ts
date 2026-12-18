@@ -1,12 +1,17 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import path from 'path';
+
+interface DevIncomingMessage {
+  url?: string;
+  method?: string;
+  headers?: Record<string, string | string[] | undefined>;
+}
 
 /**
  * Dev-only plugin that executes the real Cloudflare Pages Functions for
- * `/robots.txt`, `/sitemap.xml`, and `/llms.txt` during `npm run dev` so
- * clicking those links on `http://shazly.localhost:5173` renders the exact
- * live XML / TXT / Markdown instead of falling back to the React SPA.
+ * `/robots.txt`, `/sitemap.xml`, `/llms.txt`, and `/.well-known/ard.json`
+ * during `npm run dev` so clicking those links on `http://shazly.localhost:5173`
+ * renders the exact live XML / TXT / Markdown / JSON instead of the React SPA.
  */
 function localSeoDiscoveryPlugin(env: Record<string, string>): Plugin {
   const endpointMap: Record<string, string> = {
@@ -20,9 +25,11 @@ function localSeoDiscoveryPlugin(env: Record<string, string>): Plugin {
     name: 'manassa-local-seo-discovery',
     apply: 'serve',
     configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
+      server.middlewares.use(async (rawReq, res, next) => {
+        const req = rawReq as DevIncomingMessage;
         const rawUrl = req.url || '/';
-        const host = req.headers.host || 'localhost:5173';
+        const hostHeader = req.headers?.host;
+        const host = Array.isArray(hostHeader) ? hostHeader[0] : hostHeader || 'localhost:5173';
         const parsedUrl = new URL(rawUrl, `http://${host}`);
         const modulePath = endpointMap[parsedUrl.pathname];
 
@@ -76,8 +83,13 @@ function localSeoDiscoveryPlugin(env: Record<string, string>): Plugin {
   };
 }
 
+const srcAliasPath = decodeURIComponent(new URL('./src', import.meta.url).pathname).replace(
+  /^\/([A-Za-z]:\/)/,
+  '$1'
+);
+
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), '');
+  const env = loadEnv(mode, '.', '');
 
   return {
     plugins: [react(), localSeoDiscoveryPlugin(env)],
@@ -87,7 +99,7 @@ export default defineConfig(({ mode }) => {
     },
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, './src'),
+        '@': srcAliasPath,
       },
     },
     build: {
