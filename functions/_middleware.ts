@@ -13,7 +13,6 @@ import {
   buildLandingSeoPayload,
   renderHeadInjectionHtml,
   resolveOgImage,
-  sanitizeClarityId,
   sanitizeVerificationToken,
   type PageSeoPayload,
 } from './_shared/seoBuilder';
@@ -111,7 +110,6 @@ export async function onRequest(context: CfEventContext): Promise<Response> {
           googleSiteVerification: sanitizeVerificationToken(
             tenant.settings?.seo?.google_site_verification
           ),
-          clarityProjectId: sanitizeClarityId(tenant.settings?.seo?.clarity_project_id),
           jsonLd: null,
           srOnlyFallbackHtml: null,
           themeKey: tenant.theme_key || 'default',
@@ -138,7 +136,6 @@ export async function onRequest(context: CfEventContext): Promise<Response> {
         googleSiteVerification: sanitizeVerificationToken(
           tenant.settings?.seo?.google_site_verification
         ),
-        clarityProjectId: sanitizeClarityId(tenant.settings?.seo?.clarity_project_id),
         jsonLd: null,
         srOnlyFallbackHtml: null,
         themeKey: tenant.theme_key || 'default',
@@ -156,7 +153,6 @@ export async function onRequest(context: CfEventContext): Promise<Response> {
         googleSiteVerification: sanitizeVerificationToken(
           tenant.settings?.seo?.google_site_verification
         ),
-        clarityProjectId: sanitizeClarityId(tenant.settings?.seo?.clarity_project_id),
         jsonLd: null,
         srOnlyFallbackHtml: null,
         themeKey: tenant.theme_key || 'default',
