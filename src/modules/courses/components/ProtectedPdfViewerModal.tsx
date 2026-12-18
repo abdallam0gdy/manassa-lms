@@ -218,33 +218,44 @@ export const ProtectedPdfViewerModal: React.FC<ProtectedPdfViewerModalProps> = (
         const page = await pdfDocRef.current!.getPage(pageNumber);
         if (cancelled || !canvasRef.current) return;
 
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        // Adapt cleanly to narrow mobile viewports while respecting user's zoom slider
+        // Always oversample at least 2.25x (up to 3x on Retina displays) so text stays razor-sharp even on 1x PC monitors
+        const renderOversample = Math.min(Math.max(window.devicePixelRatio || 1, 2.25), 3);
         const baseViewport = page.getViewport({ scale: 1 });
-        const maxViewportWidth = Math.max(300, window.innerWidth - 48);
-        const fitScale = Math.min(1.4, maxViewportWidth / baseViewport.width);
-        const effectiveScale = fitScale * zoom;
+        const maxStageWidth = Math.max(300, Math.min(920, window.innerWidth - 48));
+        const fitScale = Math.min(1.45, maxStageWidth / baseViewport.width);
+        const cssViewport = page.getViewport({ scale: fitScale * zoom });
+        const renderViewport = page.getViewport({
+          scale: fitScale * zoom * renderOversample,
+        });
 
-        const viewport = page.getViewport({ scale: effectiveScale * dpr });
         const canvas = canvasRef.current;
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        canvas.style.width = `${Math.floor(viewport.width / dpr)}px`;
-        canvas.style.height = `${Math.floor(viewport.height / dpr)}px`;
+        canvas.width = Math.max(1, Math.floor(renderViewport.width));
+        canvas.height = Math.max(1, Math.floor(renderViewport.height));
+        canvas.style.width = `${Math.floor(cssViewport.width)}px`;
+        canvas.style.height = 'auto';
 
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        // CRITICAL: Force LTR direction on Canvas 2D so <html dir="rtl"> never scrambles pdf.js glyph positioning!
+        ctx.save();
+        try {
+          ctx.direction = 'ltr';
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        const task = page.render({
-          canvasContext: ctx,
-          viewport,
-          canvas,
-        });
-        renderTaskRef.current = task;
-        await task.promise;
+          const task = page.render({
+            canvasContext: ctx,
+            viewport: renderViewport,
+            canvas,
+          });
+          renderTaskRef.current = task;
+          await task.promise;
+        } finally {
+          ctx.restore();
+        }
         if (cancelled) return;
 
         // Bake semi-transparent diagonal watermark directly onto the canvas pixels
@@ -415,8 +426,8 @@ export const ProtectedPdfViewerModal: React.FC<ProtectedPdfViewerModalProps> = (
               </span>
               <button
                 type="button"
-                disabled={zoom >= 2.1}
-                onClick={() => setZoom((z) => Math.min(2.1, Number((z + 0.15).toFixed(2))))}
+                disabled={zoom >= 2.5}
+                onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.15).toFixed(2))))}
                 className="p-1.5 rounded-lg hover:bg-white/10 disabled:opacity-35"
                 title="تكبير"
               >
@@ -499,9 +510,13 @@ export const ProtectedPdfViewerModal: React.FC<ProtectedPdfViewerModalProps> = (
             </button>
           </div>
         ) : (
-          <div className="relative my-auto rounded-xl overflow-hidden shadow-2xl ring-1 ring-white/15 bg-white">
+          <div
+            dir="ltr"
+            className="relative my-auto rounded-xl overflow-hidden shadow-2xl ring-1 ring-white/15 bg-white"
+          >
             <canvas
               ref={canvasRef}
+              dir="ltr"
               onContextMenu={(e) => e.preventDefault()}
               className="block max-w-full h-auto"
             />

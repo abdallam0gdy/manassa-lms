@@ -200,7 +200,9 @@ export async function generateWatermarkedPdfBlob(params: {
   const outDoc = await PDFDocument.create();
   const isPixelFused = totalPages <= MAX_PIXEL_FUSE_PAGES;
   const pagesToFuse = Math.min(totalPages, MAX_PIXEL_FUSE_PAGES);
-  const renderScale = totalPages <= 20 ? 1.55 : 1.3;
+  // High-DPI scale (~187 DPI for <=10 pages, ~155 DPI for <=25 pages) for razor-sharp Arabic/English text
+  const renderScale = totalPages <= 10 ? 2.6 : totalPages <= 25 ? 2.15 : 1.75;
+  const jpegQuality = totalPages <= 20 ? 0.91 : 0.86;
 
   const offscreenCanvas = document.createElement('canvas');
   const ctx = offscreenCanvas.getContext('2d');
@@ -218,14 +220,22 @@ export async function generateWatermarkedPdfBlob(params: {
       offscreenCanvas.width = Math.max(1, Math.floor(renderViewport.width));
       offscreenCanvas.height = Math.max(1, Math.floor(renderViewport.height));
 
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, offscreenCanvas.width, offscreenCanvas.height);
+      ctx.save();
+      try {
+        ctx.direction = 'ltr';
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, offscreenCanvas.width, offscreenCanvas.height);
 
-      await page.render({
-        canvasContext: ctx,
-        viewport: renderViewport,
-        canvas: offscreenCanvas,
-      }).promise;
+        await page.render({
+          canvasContext: ctx,
+          viewport: renderViewport,
+          canvas: offscreenCanvas,
+        }).promise;
+      } finally {
+        ctx.restore();
+      }
 
       // Fuse the diagonal watermark permanently into the rendered page pixels
       drawTiledWatermarkOnCanvas(
@@ -240,7 +250,7 @@ export async function generateWatermarkedPdfBlob(params: {
         offscreenCanvas.toBlob(
           (b) => (b ? resolve(b) : reject(new Error('تعذر تحويل صفحة الـ PDF'))),
           'image/jpeg',
-          0.82
+          jpegQuality
         );
       });
       const jpegBytes = new Uint8Array(await jpegBlob.arrayBuffer());
