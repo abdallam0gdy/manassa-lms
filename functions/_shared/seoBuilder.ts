@@ -65,6 +65,16 @@ export function sanitizeVerificationToken(raw: string | undefined): string | nul
   return /^[a-zA-Z0-9._-]{8,128}$/.test(token) ? token : null;
 }
 
+export function sanitizeClarityId(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  // Support pasting either the raw project ID (e.g. zuscn2ofi0) or the full Clarity snippet
+  const snippetMatch = trimmed.match(/["']script["']\s*,\s*["']([a-zA-Z0-9]{6,24})["']/);
+  const candidate = (snippetMatch ? snippetMatch[1] : trimmed).trim();
+  return /^[a-zA-Z0-9]{6,24}$/.test(candidate) ? candidate : null;
+}
+
 export function resolveOgImage(
   tenant: EdgeTenant,
   origin: string,
@@ -96,6 +106,7 @@ export interface PageSeoPayload {
   ogImage: string;
   siteName: string;
   googleSiteVerification: string | null;
+  clarityProjectId?: string | null;
   jsonLd: Record<string, unknown> | null;
   srOnlyFallbackHtml: string | null;
   themeKey: string;
@@ -445,6 +456,7 @@ export function buildLandingSeoPayload(
     ogImage,
     siteName: tenant.brand_name,
     googleSiteVerification: sanitizeVerificationToken(seo.google_site_verification),
+    clarityProjectId: sanitizeClarityId(seo.clarity_project_id),
     jsonLd: {
       '@context': 'https://schema.org',
       '@graph': graph,
@@ -613,6 +625,7 @@ export function buildCourseSeoPayload(
     ogImage,
     siteName: tenant.brand_name,
     googleSiteVerification: sanitizeVerificationToken(seo.google_site_verification),
+    clarityProjectId: sanitizeClarityId(seo.clarity_project_id),
     jsonLd: {
       '@context': 'https://schema.org',
       '@graph': [breadcrumbNode, courseNode],
@@ -676,6 +689,13 @@ export function renderHeadInjectionHtml(payload: PageSeoPayload): string {
 
   if (payload.jsonLd) {
     parts.push(safeJsonLdScript(payload.jsonLd));
+  }
+
+  if (payload.clarityProjectId) {
+    const cid = payload.clarityProjectId;
+    parts.push(
+      `<script data-clarity-id="${cid}">(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i+"?ref=bwt";y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","${cid}");</script>`
+    );
   }
 
   return parts.join('\n    ');

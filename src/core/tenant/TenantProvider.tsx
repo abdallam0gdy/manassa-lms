@@ -90,6 +90,42 @@ function applyTenantFavicon(tenant: Tenant): void {
   }
 }
 
+function applyTenantClarity(tenant: Tenant): void {
+  const rawId = tenant.settings.seo?.clarity_project_id?.trim() || '';
+  if (!rawId || !/^[a-zA-Z0-9]{6,24}$/.test(rawId)) return;
+
+  // Never pollute production Clarity analytics from local dev hosts
+  const host = window.location.hostname.toLowerCase();
+  if (host === 'localhost' || host === '127.0.0.1' || host.endsWith('.localhost')) return;
+
+  // Skip if already injected by Cloudflare Edge Middleware or an earlier call
+  if (
+    document.querySelector(`script[data-clarity-id="${rawId}"]`) ||
+    typeof (window as unknown as { clarity?: unknown }).clarity === 'function'
+  ) {
+    return;
+  }
+
+  const w = window as unknown as Record<string, unknown>;
+  w.clarity =
+    w.clarity ||
+    function (...args: unknown[]) {
+      const fn = w.clarity as { q?: unknown[] };
+      (fn.q = fn.q || []).push(args);
+    };
+
+  const script = document.createElement('script');
+  script.async = true;
+  script.dataset.clarityId = rawId;
+  script.src = `https://www.clarity.ms/tag/${rawId}?ref=bwt`;
+  const firstScript = document.getElementsByTagName('script')[0];
+  if (firstScript?.parentNode) {
+    firstScript.parentNode.insertBefore(script, firstScript);
+  } else {
+    document.head.appendChild(script);
+  }
+}
+
 function applyTenantBranding(tenant: Tenant): void {
   const root = document.documentElement;
   const themeKey = tenant.theme_key || 'default';
@@ -100,6 +136,7 @@ function applyTenantBranding(tenant: Tenant): void {
   root.style.setProperty('--color-secondary-rgb', hexToRgbChannels(tenant.secondary_color, '15 23 42'));
   document.title = tenant.settings.seo?.meta_title?.trim() || tenant.brand_name;
   applyTenantFavicon(tenant);
+  applyTenantClarity(tenant);
 
   try {
     localStorage.setItem(`manassa_last_theme_skin:${window.location.hostname.toLowerCase()}`, themeKey);

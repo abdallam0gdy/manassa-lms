@@ -24,6 +24,7 @@ export interface TenantSeoConfig {
   keywords?: string;
   og_image_url?: string;
   google_site_verification?: string;
+  clarity_project_id?: string;
   subject_name?: string;
   alternate_names?: string;
   city?: string;

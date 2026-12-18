@@ -81,6 +81,9 @@ export const TeacherSettingsPage: React.FC = () => {
   const [seoGoogleVerification, setSeoGoogleVerification] = useState(
     tenant.settings.seo?.google_site_verification || ''
   );
+  const [seoClarityId, setSeoClarityId] = useState(
+    tenant.settings.seo?.clarity_project_id || ''
+  );
 
   const [saving, setSaving] = useState(false);
 
@@ -116,6 +119,7 @@ export const TeacherSettingsPage: React.FC = () => {
     setSeoKeywords(tenant.settings.seo?.keywords || '');
     setSeoOgImageUrl(tenant.settings.seo?.og_image_url || '');
     setSeoGoogleVerification(tenant.settings.seo?.google_site_verification || '');
+    setSeoClarityId(tenant.settings.seo?.clarity_project_id || '');
   }, [tenant.id]);
 
   const handleAddTrack = () => {
@@ -211,6 +215,11 @@ export const TeacherSettingsPage: React.FC = () => {
       const verifyMatch = rawVerify.match(/content=["']([^"']+)["']/i);
       const cleanVerifyToken = (verifyMatch ? verifyMatch[1] : rawVerify).trim();
 
+      // Extract raw Clarity project ID if teacher pasted the full Microsoft Clarity <script> snippet
+      const rawClarity = seoClarityId.trim();
+      const clarityMatch = rawClarity.match(/["']script["']\s*,\s*["']([a-zA-Z0-9]{6,24})["']/);
+      const cleanClarityId = (clarityMatch ? clarityMatch[1] : rawClarity).trim();
+
       const updatedSeo: TenantSeoConfig = {
         site_url: seoSiteUrl.trim().replace(/\/+$/, '') || undefined,
         meta_title: seoMetaTitle.trim() || undefined,
@@ -226,6 +235,7 @@ export const TeacherSettingsPage: React.FC = () => {
         keywords: seoKeywords.trim() || undefined,
         og_image_url: seoOgImageUrl.trim() || undefined,
         google_site_verification: cleanVerifyToken || undefined,
+        clarity_project_id: cleanClarityId || undefined,
       };
 
       const updatedSettings = {
@@ -903,18 +913,34 @@ export const TeacherSettingsPage: React.FC = () => {
           />
         </div>
 
-        <div>
-          <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
-            كود توثيق Google Search Console (اختياري)
-          </label>
-          <input
-            type="text"
-            dir="ltr"
-            placeholder="يمكنك لصق قيمة content فقط أو وسم <meta name='google-site-verification' ...>"
-            value={seoGoogleVerification}
-            onChange={(e) => setSeoGoogleVerification(e.target.value)}
-            className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-left font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+              كود توثيق Google Search Console (اختياري)
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              placeholder="قيمة content أو وسم <meta name='google-site-verification' ...>"
+              value={seoGoogleVerification}
+              onChange={(e) => setSeoGoogleVerification(e.target.value)}
+              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-left font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+              معرّف Microsoft Clarity (لتحليلات الزوار وخرائط التفاعل - اختياري)
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              placeholder="مثال: zuscn2ofi0 (أو الصق كود Clarity الكامل)"
+              value={seoClarityId}
+              onChange={(e) => setSeoClarityId(e.target.value)}
+              className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3.5 text-left font-mono text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+            />
+          </div>
         </div>
 
         {/* Live Google Snippet Preview & Discovery Endpoints */}

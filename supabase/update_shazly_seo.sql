@@ -21,6 +21,7 @@ SET
       "site_url": "https://elshazly.pages.dev",
       "og_image_url": "https://elshazly.pages.dev/og-shazly.png",
       "google_site_verification": "MwZ2qFtOgoBxp1xmpcAoRINDRaRZM_mEnuWxGU0pdzI",
+      "clarity_project_id": "zuscn2ofi0",
       "subject_name": "اللغة الإنجليزية",
       "meta_title": "منصة مستر محمد الشاذلي | THE COMPASS للغة الإنجليزية",
       "meta_description": "المنصة الرسمية لمستر محمد الشاذلي (THE COMPASS IN ENGLISH) للغة الإنجليزية للثانوية العامة والبكالوريا بالإسكندرية وأونلاين — محاضرات ومذكرات وامتحانات.",
