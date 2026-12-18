@@ -13,7 +13,6 @@ export interface VerifiedStorageCaller {
 export const STAFF_ROLES = new Set(['teacher', 'assistant', 'super_admin']);
 export const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB strict server-side limit
 export const MAX_PDF_BYTES = 25 * 1024 * 1024; // 25 MB strict server-side limit
-export const SIGNED_URL_TTL_SECONDS = 120; // 2 minutes short-lived URL
 
 const SCRAPER_UA_REGEX =
   /(curl\/|wget\/|python-requests|python-urllib|scrapy|httrack|aiohttp|go-http-client|libwww-perl|headlesschrome|phantomjs|bot\b|spider|crawler)/i;
@@ -209,74 +208,6 @@ export function detectValidatedFileType(
   }
 
   return null;
-}
-
-function toBase64Url(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function fromBase64Url(b64url: string): Uint8Array<ArrayBuffer> | null {
-  try {
-    const padded = b64url.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64url.length + 3) % 4);
-    const binary = atob(padded);
-    const buffer = new ArrayBuffer(binary.length);
-    const out = new Uint8Array(buffer);
-    for (let i = 0; i < binary.length; i++) {
-      out[i] = binary.charCodeAt(i);
-    }
-    return out;
-  } catch {
-    return null;
-  }
-}
-
-async function importHmacKey(secret: string): Promise<CryptoKey> {
-  const encoder = new TextEncoder();
-  return crypto.subtle.importKey(
-    'raw',
-    encoder.encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign', 'verify']
-  );
-}
-
-export async function signPrivateR2Url(
-  secret: string,
-  key: string,
-  expUnixSeconds: number
-): Promise<string> {
-  const cryptoKey = await importHmacKey(secret);
-  const payload = new TextEncoder().encode(`${key}\n${expUnixSeconds}`);
-  const signature = await crypto.subtle.sign('HMAC', cryptoKey, payload);
-  return toBase64Url(signature);
-}
-
-export async function verifyPrivateR2Signature(
-  secret: string,
-  key: string,
-  expUnixSeconds: number,
-  providedSig: string
-): Promise<boolean> {
-  const nowSeconds = Math.floor(Date.now() / 1000);
-  if (!Number.isFinite(expUnixSeconds) || expUnixSeconds < nowSeconds) {
-    return false;
-  }
-
-  const sigBytes = fromBase64Url(providedSig);
-  if (!sigBytes || sigBytes.length !== 32) {
-    return false;
-  }
-
-  const cryptoKey = await importHmacKey(secret);
-  const payload = new TextEncoder().encode(`${key}\n${expUnixSeconds}`);
-  // crypto.subtle.verify performs constant-time HMAC verification natively
-  return crypto.subtle.verify('HMAC', cryptoKey, sigBytes, payload);
 }
 
 export function isSuspiciousScraperRequest(request: Request): boolean {

@@ -54,7 +54,7 @@
 
 ## المزامنة اللحظية (Full Real-Time Sync via Supabase Realtime)
 
-يعمل التزامن اللحظي عبر `src/core/hooks/useRealtimeSync.ts` و`src/core/security/AuthProvider.tsx` وتفعيل الجداول في `supabase/realtime_tables.sql`:
+يعمل التزامن اللحظي عبر `src/core/hooks/useRealtimeSync.ts` و`src/core/security/AuthProvider.tsx` وإعدادات Realtime المدمجة داخل `supabase/schema.sql`:
 
 | الطرف | الجدول المراقَب | ما يحدث لحظياً بدون إعادة تحميل الصفحة (Refresh) |
 | :--- | :--- | :--- |
@@ -103,11 +103,9 @@
 
 | الملف | الوظيفة |
 | :--- | :--- |
-| `supabase/schema.sql` | الجداول الـ 12، الفهارس، `SECURITY DEFINER` RLS غير المتداخلة، الـ Triggers، الـ RPCs، وإعداد Realtime الكامل |
-| `supabase/storage.sql` | حاويتي `assessment-images` (`2 MB`) و`course-pdfs` (`25 MB`) وسياسات العزل لكل منصة |
-| `supabase/realtime_tables.sql` | ملف ترقية idempotent لإضافة `user_devices`, `assessment_submissions`, `enrollments`, `access_codes`, `profiles` إلى `supabase_realtime` لقواعد البيانات القائمة |
+| `supabase/schema.sql` | **الملف الرئيسي الشامل (Idempotent):** كل الجداول (16 جدولاً)، الفهارس، `SECURITY DEFINER` RLS غير المتداخلة، الـ Triggers، كل الـ RPCs (الأجهزة، الأكواد + Rate Limiting، تحليلات المشاهدة، الامتحانات v2، سجل تحميلات PDF)، وإعداد Realtime الكامل |
 | `supabase/seed.sql` | المنصة التجريبية الجاهزة للاختبار (`slug: 'demo'`, `theme_key: 'default'`) مع كورسات وامتحانات وأكواد |
-| `supabase/seed_shazly.sql` | منصة مستر الشاذلي (`slug: 'shazly'`, `theme_key: 'shazly'`, هوية `THE COMPASS IN ENGLISH`) |
+| `supabase/seed_shazly.sql` | منصة مستر محمد الشاذلي (`slug: 'shazly'`, `theme_key: 'shazly'`, هوية `THE COMPASS IN ENGLISH` + إعدادات SEO) |
 
 ---
 
@@ -115,14 +113,14 @@
 
 ```text
 manassa-lms/
-├── public/_redirects                           # توجيه Cloudflare Pages SPA (/* /index.html 200)
+├── public/                                     # _redirects, _routes.json, _headers, favicons, OG image
+├── functions/                                  # Cloudflare Pages Functions (SEO Edge, R2 Stream/Upload/Delete, Turnstile)
 ├── supabase/
-│   ├── schema.sql                              # الهيكل الكامل والأمان والدوال
-│   ├── storage.sql                             # حاويات التخزين وسياسات العزل
-│   ├── realtime_tables.sql                     # تفعيل Realtime لمتابعة الطلاب لحظياً
+│   ├── schema.sql                              # الهيكل الكامل الموحّد (الجداول + RLS + Realtime + كل الـ RPCs)
 │   ├── seed.sql                                # منصة demo الافتراضية
-│   └── seed_shazly.sql                         # منصة مستر الشاذلي (THE COMPASS IN ENGLISH)
+│   └── seed_shazly.sql                         # منصة مستر محمد الشاذلي (THE COMPASS IN ENGLISH)
 ├── .env.example
+├── wrangler.local.toml.example                 # قالب اختياري للتشغيل المحلي بـ Wrangler فقط
 ├── package.json
 ├── vite.config.ts                              # يدعم *.localhost تلقائياً
 └── src/
@@ -130,22 +128,24 @@ manassa-lms/
     ├── main.tsx
     ├── index.css
     ├── core/
-    │   ├── components/                         # Modal (Portal), ImageLightbox (Portal), ToastProvider, Skeleton, CompressedImageUploader
-    │   ├── hooks/                              # useColorMode.tsx, useRealtimeSync.ts
+    │   ├── components/                         # Modal, ImageLightbox, PrivateImage, TurnstileWidget, ToastProvider, Skeleton, CompressedImageUploader
+    │   ├── hooks/                              # useColorMode.tsx, usePageSeo.ts, useRealtimeSync.ts
     │   ├── security/                           # AuthProvider.tsx, ProtectedRoute.tsx, deviceId.ts
+    │   ├── storage/                            # r2Client.ts (Cloudflare R2 upload & zero-URL authenticated stream)
     │   ├── tenant/                             # TenantProvider.tsx, ThemeRegistry.tsx
     │   ├── types/database.ts
-    │   └── utils/                              # egyptianAcademic.ts, imageCompression.ts, pdfStorage.ts
+    │   └── utils/                              # egyptianAcademic.ts, imageCompression.ts, pdfCompression.ts, pdfWatermark.ts
     ├── themes/
     │   ├── registry.ts                         # سجل الثيمات المحمّلة بـ React.lazy
     │   ├── default/                            # LandingPage.tsx, ThemeShell.tsx
     │   └── shazly/                             # THE COMPASS IN ENGLISH (LandingPage, ThemeShell, shazly-skin.css, components/)
     └── modules/
         ├── auth/                               # LoginPage.tsx, RegisterPage.tsx
-        ├── courses/components/                 # SmartVideoPlayer.tsx
+        ├── courses/                            # PublicCoursePreviewPage.tsx, SmartVideoPlayer.tsx, ProtectedPdfViewerModal.tsx
         ├── assessments/                        # ExamRunnerPage.tsx, SubmissionReviewModal.tsx
+        ├── profile/                            # ProfilePage.tsx
         ├── student/                            # StudentLayout, StudentDashboardPage, CourseViewerPage, StudentResultsPage, RedeemCodeCard
-        ├── teacher/                            # TeacherLayout, TeacherOverviewPage, TeacherCoursesPage, TeacherAssessmentsPage, TeacherAccessCodesPage, TeacherStudentsPage, TeacherSettingsPage
+        ├── teacher/                            # TeacherLayout, TeacherOverviewPage, TeacherCoursesPage, TeacherAssessmentsPage, TeacherAccessCodesPage, TeacherStudentsPage, TeacherSettingsPage, PdfLeakInspectorModal
         └── attendance/                         # عنصر جاهز لوحدة الحضور بالـ QR مستقبلاً
 ```
 
@@ -154,9 +154,7 @@ manassa-lms/
 ## دليل الإعداد والتشغيل على Supabase وCloudflare
 
 1. نفّذ في **Supabase → SQL Editor** بالترتيب:
-   - `supabase/schema.sql`
-   - `supabase/storage.sql`
-   - `supabase/realtime_tables.sql` *(مهم لقواعد البيانات القائمة بالفعل)*
+   - `supabase/schema.sql` *(ملف واحد شامل آمن لإعادة التشغيل على قاعدة جديدة أو قائمة)*
    - `supabase/seed.sql` *(لمنصة `demo`)* و/أو `supabase/seed_shazly.sql` *(لمنصة `shazly`)*
 2. من **Supabase → Authentication → Providers → Email**: عطّل **Confirm email** (`OFF`).
 3. انسخ `.env.example` إلى `.env` وضع `VITE_SUPABASE_URL` و`VITE_SUPABASE_ANON_KEY`.

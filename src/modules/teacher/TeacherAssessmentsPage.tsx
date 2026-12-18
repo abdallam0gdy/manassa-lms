@@ -604,7 +604,7 @@ export const TeacherAssessmentsPage: React.FC = () => {
       toast.error(
         err instanceof Error
           ? err.message
-          : 'تعذر حفظ القطعة — تأكد من تشغيل ملف advanced_assessments.sql'
+          : 'تعذر حفظ القطعة — تأكد من تحديث قاعدة البيانات عبر supabase/schema.sql'
       );
     } finally {
       setSavingPassage(false);

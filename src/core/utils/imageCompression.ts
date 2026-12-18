@@ -1,6 +1,3 @@
-import { supabase } from '@/core/supabase';
-import { generateUuid } from '@/core/security/deviceId';
-
 export interface CompressedImageResult {
   file: File;
   previewUrl: string;
@@ -252,38 +249,4 @@ export async function compressImageToWebP(
   } finally {
     decoded.cleanup();
   }
-}
-
-export async function uploadCompressedAssessmentImage(params: {
-  compressedFile: File;
-  tenantId: string;
-  userId: string;
-  category: 'questions' | 'options' | 'essays';
-}): Promise<string> {
-  const { compressedFile, tenantId, userId, category } = params;
-
-  if (compressedFile.type !== 'image/webp') {
-    throw new Error('يجب ضغط الصورة إلى صيغة WebP قبل الرفع');
-  }
-  if (compressedFile.size <= 0 || compressedFile.size > DEFAULT_MAX_OUTPUT_BYTES) {
-    throw new Error('حجم الصورة المضغوطة يتجاوز الحد المسموح به للرفع');
-  }
-
-  const uniqueId = generateUuid();
-  const objectPath = `${tenantId}/${category}/${userId}/${uniqueId}.webp`;
-
-  const { error: uploadError } = await supabase.storage
-    .from('assessment-images')
-    .upload(objectPath, compressedFile, {
-      contentType: 'image/webp',
-      cacheControl: '31536000',
-      upsert: false,
-    });
-
-  if (uploadError) {
-    throw new Error(`فشل رفع الصورة إلى السحابة: ${uploadError.message}`);
-  }
-
-  const { data } = supabase.storage.from('assessment-images').getPublicUrl(objectPath);
-  return data.publicUrl;
 }

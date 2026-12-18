@@ -88,7 +88,7 @@ export const PdfLeakInspectorModal: React.FC<PdfLeakInspectorModalProps> = ({
       return {
         record: null,
         error:
-          'تعذر التحقق من سجل قاعدة البيانات (تأكد من تنفيذ ملف security_hardening.sql).',
+          'تعذر التحقق من سجل قاعدة البيانات — تأكد من تحديث قاعدة البيانات عبر supabase/schema.sql.',
       };
     }
 

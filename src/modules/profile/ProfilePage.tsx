@@ -176,7 +176,7 @@ export const ProfilePage: React.FC = () => {
       });
 
       if (error || !data) {
-        toast.error('تعذر حفظ البيانات — تأكد من تشغيل ملف supabase/profile_self_update.sql');
+        toast.error('تعذر حفظ البيانات — تأكد من تحديث قاعدة البيانات عبر supabase/schema.sql');
         return;
       }
 

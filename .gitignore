@@ -8,5 +8,6 @@ dist-ssr
 .dev.vars
 .wrangler/
 wrangler.local.toml
+*.tsbuildinfo
 .DS_Store
 

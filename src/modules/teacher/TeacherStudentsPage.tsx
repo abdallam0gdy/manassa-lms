@@ -262,7 +262,7 @@ export const TeacherStudentsPage: React.FC = () => {
         p_reset_views: resetViews,
       });
       if (error || !data) {
-        toast.error('تعذر تعديل رصيد المشاهدات — تأكد من تشغيل ملف video_watch_analytics.sql');
+        toast.error('تعذر تعديل رصيد المشاهدات — تأكد من تحديث قاعدة البيانات عبر supabase/schema.sql');
         return;
       }
       const resp = data as { success: boolean; message?: string };
@@ -395,7 +395,7 @@ export const TeacherStudentsPage: React.FC = () => {
       );
       await queryClient.invalidateQueries({ queryKey: ['teacher-students'] });
     } catch {
-      toast.error('تعذر تحديث حد محاولات الامتحان — تأكد من تشغيل ملف student_exam_attempts.sql');
+      toast.error('تعذر تحديث حد محاولات الامتحان — تأكد من تحديث قاعدة البيانات عبر supabase/schema.sql');
     } finally {
       setBusyAction(false);
     }
