@@ -17,7 +17,12 @@ import {
   type PageSeoPayload,
 } from './_shared/seoBuilder';
 
-const DEDICATED_DISCOVERY_PATHS = new Set(['/robots.txt', '/sitemap.xml', '/llms.txt']);
+const DEDICATED_DISCOVERY_PATHS = new Set([
+  '/robots.txt',
+  '/sitemap.xml',
+  '/llms.txt',
+  '/.well-known/ard.json',
+]);
 
 function isPrivateAppPath(pathname: string): boolean {
   return (
@@ -160,12 +165,17 @@ export async function onRequest(context: CfEventContext): Promise<Response> {
     }
   }
 
-  const headInjection = renderHeadInjectionHtml(payload);
+  const headInjection = renderHeadInjectionHtml(payload, origin);
+  const serializedTenant = JSON.stringify(tenant)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e');
+  const edgeTenantBootstrap = `<script id="__edge_tenant__" type="application/json">${serializedTenant}</script>`;
 
   // Clone headers so we keep fresh HTML revalidation on deploys while Supabase stays edge-cached
   const nextHeaders = new Headers(response.headers);
   nextHeaders.set('Cache-Control', 'public, max-age=0, must-revalidate');
   nextHeaders.set('X-Robots-Tag', payload.robots);
+  nextHeaders.append('Link', `<${origin}/.well-known/ard.json>; rel="ard"`);
 
   const baseResponse = new Response(response.body, {
     status: response.status,
@@ -193,7 +203,7 @@ export async function onRequest(context: CfEventContext): Promise<Response> {
     })
     .on('head', {
       element(el) {
-        el.append(`\n    ${headInjection}\n  `, { html: true });
+        el.append(`\n    ${headInjection}\n    ${edgeTenantBootstrap}\n  `, { html: true });
       },
     });
 

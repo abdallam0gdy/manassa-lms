@@ -13,6 +13,7 @@ function localSeoDiscoveryPlugin(env: Record<string, string>): Plugin {
     '/robots.txt': '/functions/robots.txt.ts',
     '/sitemap.xml': '/functions/sitemap.xml.ts',
     '/llms.txt': '/functions/llms.txt.ts',
+    '/.well-known/ard.json': '/functions/.well-known/ard.json.ts',
   };
 
   return {

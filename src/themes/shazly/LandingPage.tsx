@@ -253,27 +253,28 @@ const ShazlyLandingContent: React.FC = () => {
     hasPlayedHeroRef.current = true;
 
     const ctx = gsap.context(() => {
+      const isCompact = window.innerWidth < 768;
       gsap.fromTo(
         '.hero-stagger',
-        { y: 28, opacity: 0 },
+        { y: isCompact ? 16 : 28, opacity: isCompact ? 0.15 : 0 },
         {
           y: 0,
           opacity: 1,
-          duration: 0.75,
-          stagger: 0.09,
+          duration: isCompact ? 0.42 : 0.7,
+          stagger: isCompact ? 0.05 : 0.08,
           ease: 'power3.out',
           clearProps: 'transform',
         }
       );
       gsap.fromTo(
         '.hero-card-reveal',
-        { y: 36, scale: 0.95, opacity: 0 },
+        { y: isCompact ? 20 : 36, scale: 0.96, opacity: isCompact ? 0.2 : 0 },
         {
           y: 0,
           scale: 1,
           opacity: 1,
-          duration: 0.9,
-          delay: 0.12,
+          duration: isCompact ? 0.5 : 0.85,
+          delay: isCompact ? 0.05 : 0.12,
           ease: 'power3.out',
           clearProps: 'transform',
         }
@@ -585,18 +586,12 @@ const ShazlyLandingContent: React.FC = () => {
   return (
     <div ref={pageRef} className="relative">
       {/* Floating Scroll-Driven Mini Compass HUD (Bottom-Left) */}
-      <aside
+      <button
+        type="button"
         id="mini-compass-hud"
         onClick={handleHudClick}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            handleHudClick();
-          }
-        }}
-        className="no-print fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 surface-glass rounded-2xl p-1.5 sm:p-2.5 sm:pr-4 flex items-center gap-2 sm:gap-3 shadow-2xl cursor-pointer select-none group"
+        aria-label="الانتقال إلى القسم التالي في الصفحة"
+        className="no-print fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 surface-glass rounded-2xl p-1.5 sm:p-2.5 sm:pr-4 flex items-center gap-2 sm:gap-3 shadow-2xl cursor-pointer select-none group text-right"
         title="انقر للانتقال إلى الاتجاه التالي"
       >
         <div className="hidden sm:flex flex-col text-right min-w-[96px]">
@@ -622,8 +617,8 @@ const ShazlyLandingContent: React.FC = () => {
           </div>
         </div>
 
-        <div dir="ltr" className="relative w-11 h-11 sm:w-14 sm:h-14 shrink-0">
-          <svg className="w-full h-full" viewBox="0 0 80 80" fill="none">
+        <div dir="ltr" aria-hidden="true" className="relative w-11 h-11 sm:w-14 sm:h-14 shrink-0">
+          <svg className="w-full h-full" viewBox="0 0 80 80" fill="none" aria-hidden="true">
             <g ref={hudOuterRingRef}>
               <circle
                 cx="40"
@@ -683,7 +678,7 @@ const ShazlyLandingContent: React.FC = () => {
             </g>
           </svg>
         </div>
-      </aside>
+      </button>
 
       {/* MAIN PAGE WRAPPER (4 COMPASS-GUIDED ARABIC RTL SECTIONS) */}
       <main id="page-wrapper" className="relative z-10">

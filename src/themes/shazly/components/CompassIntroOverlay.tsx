@@ -29,6 +29,13 @@ export const CompassIntroOverlay: React.FC<CompassIntroOverlayProps> = ({
 
   const [visible, setVisible] = useState<boolean>(() => {
     if (!autoPlay) return false;
+    if (
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      introPlayedInCurrentLoad = true;
+      return false;
+    }
     return !introPlayedInCurrentLoad;
   });
 
@@ -74,9 +81,10 @@ export const CompassIntroOverlay: React.FC<CompassIntroOverlayProps> = ({
       const pillBg = svg.querySelector('.logo-pill-bg');
       const pillChars = svg.querySelectorAll<SVGTextElement>('.logo-pill-char');
 
-      // Prepare stroke-dashoffset for exact draw-in
+      // Compute exact circle circumference mathematically (zero synchronous getTotalLength() reflow!)
       ringCircles.forEach((circle) => {
-        const len = circle.getTotalLength();
+        const radius = Number(circle.getAttribute('r') || 50);
+        const len = 2 * Math.PI * radius;
         gsap.set(circle, { strokeDasharray: len, strokeDashoffset: len });
       });
 
@@ -212,6 +220,10 @@ export const CompassIntroOverlay: React.FC<CompassIntroOverlayProps> = ({
         },
         'start+=2.82'
       );
+
+      // Snappier pacing on mobile viewports improves LCP & Speed Index while keeping full choreography
+      const isCompactViewport = typeof window !== 'undefined' && window.innerWidth < 768;
+      tl.timeScale(isCompactViewport ? 1.85 : 1.15);
 
       timelineRef.current = tl;
     }, overlayRef);

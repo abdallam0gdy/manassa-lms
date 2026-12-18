@@ -19,7 +19,6 @@
     "/*.woff2",
     "/*.ttf",
     "/*.eot",
-    "/*.json",
     "/*.webmanifest"
   ]
 }

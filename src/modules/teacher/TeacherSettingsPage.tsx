@@ -975,7 +975,7 @@ export const TeacherSettingsPage: React.FC = () => {
             <span className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
               روابط الفهرسة التلقائية:
             </span>
-            {['/sitemap.xml', '/robots.txt', '/llms.txt'].map((path) => {
+            {['/sitemap.xml', '/robots.txt', '/llms.txt', '/.well-known/ard.json'].map((path) => {
               const isBareLocalhost =
                 window.location.hostname === 'localhost' ||
                 window.location.hostname === '127.0.0.1';

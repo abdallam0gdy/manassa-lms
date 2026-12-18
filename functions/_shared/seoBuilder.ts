@@ -635,11 +635,13 @@ export function buildCourseSeoPayload(
   };
 }
 
-export function renderHeadInjectionHtml(payload: PageSeoPayload): string {
+export function renderHeadInjectionHtml(payload: PageSeoPayload, origin?: string): string {
+  const effectiveOrigin = origin || new URL(payload.canonicalUrl).origin;
   const parts: string[] = [
     `<meta name="description" content="${escapeHtml(payload.description)}" />`,
     `<meta name="robots" content="${escapeHtml(payload.robots)}" />`,
     `<link rel="canonical" href="${escapeHtml(payload.canonicalUrl)}" />`,
+    `<link rel="ard" href="${escapeHtml(`${effectiveOrigin}/.well-known/ard.json`)}" type="application/json" />`,
   ];
 
   if (payload.keywords) {

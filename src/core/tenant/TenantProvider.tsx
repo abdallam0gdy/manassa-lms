@@ -203,10 +203,40 @@ function resolveRequestedTenantTarget(searchString: string): ResolvedTarget {
   return { slug: null, domain: null, fromQueryParam: false };
 }
 
+function readEdgeBootstrappedTenant(): Tenant | null {
+  if (typeof document === 'undefined') return null;
+  try {
+    const el = document.getElementById('__edge_tenant__');
+    if (!el || !el.textContent) return null;
+    const raw = JSON.parse(el.textContent) as Record<string, unknown>;
+    if (!raw || !raw.id || !raw.slug || !raw.is_active) return null;
+
+    // Never reuse edge-injected tenant if URL explicitly asks for a different ?tenant= slug
+    const urlSlug = new URLSearchParams(window.location.search)
+      .get('tenant')
+      ?.trim()
+      .toLowerCase();
+    if (urlSlug && urlSlug !== String(raw.slug).toLowerCase()) {
+      return null;
+    }
+
+    const resolved = normalizeTenantRecord(raw);
+    setActiveTenantHeader(resolved.id);
+    applyTenantBranding(resolved);
+    return resolved;
+  } catch {
+    return null;
+  }
+}
+
 export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
-  const [tenant, setTenant] = useState<Tenant | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const initialEdgeTenantRef = useRef<Tenant | null | undefined>(undefined);
+  if (initialEdgeTenantRef.current === undefined) {
+    initialEdgeTenantRef.current = readEdgeBootstrappedTenant();
+  }
+  const [tenant, setTenant] = useState<Tenant | null>(initialEdgeTenantRef.current);
+  const [loading, setLoading] = useState<boolean>(!initialEdgeTenantRef.current);
   const { isDark, toggleMode, applyDefaultModeIfUnset } = useColorMode();
   const lastFetchedUrlSlugRef = useRef<string | null | undefined>(undefined);
 
@@ -278,7 +308,17 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const explicitSlugChanged =
       urlTenantParam !== null && urlTenantParam !== lastFetchedUrlSlugRef.current;
 
-    if (isInitialBoot || explicitSlugChanged) {
+    if (isInitialBoot) {
+      lastFetchedUrlSlugRef.current = urlTenantParam;
+      if (initialEdgeTenantRef.current) {
+        // Hydrated synchronously from Edge Cache (0ms blocking!); silently sync in background
+        const timer = window.setTimeout(() => {
+          void fetchActiveTenant(true);
+        }, 3500);
+        return () => window.clearTimeout(timer);
+      }
+      void fetchActiveTenant();
+    } else if (explicitSlugChanged) {
       lastFetchedUrlSlugRef.current = urlTenantParam;
       void fetchActiveTenant();
     }

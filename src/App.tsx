@@ -1,31 +1,79 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ColorModeProvider } from '@/core/hooks/useColorMode';
 import { ToastProvider } from '@/core/components/ToastProvider';
+import { LoadingScreen } from '@/core/components/LoadingScreen';
 import { TenantProvider, useTenant } from '@/core/tenant/TenantProvider';
 import { LazyThemeLandingPage } from '@/core/tenant/ThemeRegistry';
 import { AuthProvider } from '@/core/security/AuthProvider';
 import { ProtectedRoute } from '@/core/security/ProtectedRoute';
 
-import { LoginPage } from '@/modules/auth/LoginPage';
-import { RegisterPage } from '@/modules/auth/RegisterPage';
-import { PublicCoursePreviewPage } from '@/modules/courses/PublicCoursePreviewPage';
-import { ExamRunnerPage } from '@/modules/assessments/ExamRunnerPage';
+// Route-level code splitting keeps the public Landing Page bundle lean on mobile
+const LoginPage = React.lazy(() =>
+  import('@/modules/auth/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const RegisterPage = React.lazy(() =>
+  import('@/modules/auth/RegisterPage').then((m) => ({ default: m.RegisterPage }))
+);
+const PublicCoursePreviewPage = React.lazy(() =>
+  import('@/modules/courses/PublicCoursePreviewPage').then((m) => ({
+    default: m.PublicCoursePreviewPage,
+  }))
+);
+const ExamRunnerPage = React.lazy(() =>
+  import('@/modules/assessments/ExamRunnerPage').then((m) => ({ default: m.ExamRunnerPage }))
+);
 
-import { StudentLayout } from '@/modules/student/StudentLayout';
-import { StudentDashboardPage } from '@/modules/student/StudentDashboardPage';
-import { CourseViewerPage } from '@/modules/student/CourseViewerPage';
-import { StudentResultsPage } from '@/modules/student/StudentResultsPage';
+const StudentLayout = React.lazy(() =>
+  import('@/modules/student/StudentLayout').then((m) => ({ default: m.StudentLayout }))
+);
+const StudentDashboardPage = React.lazy(() =>
+  import('@/modules/student/StudentDashboardPage').then((m) => ({
+    default: m.StudentDashboardPage,
+  }))
+);
+const CourseViewerPage = React.lazy(() =>
+  import('@/modules/student/CourseViewerPage').then((m) => ({ default: m.CourseViewerPage }))
+);
+const StudentResultsPage = React.lazy(() =>
+  import('@/modules/student/StudentResultsPage').then((m) => ({ default: m.StudentResultsPage }))
+);
 
-import { TeacherLayout } from '@/modules/teacher/TeacherLayout';
-import { TeacherOverviewPage } from '@/modules/teacher/TeacherOverviewPage';
-import { TeacherCoursesPage } from '@/modules/teacher/TeacherCoursesPage';
-import { TeacherAssessmentsPage } from '@/modules/teacher/TeacherAssessmentsPage';
-import { TeacherAccessCodesPage } from '@/modules/teacher/TeacherAccessCodesPage';
-import { TeacherStudentsPage } from '@/modules/teacher/TeacherStudentsPage';
-import { TeacherSettingsPage } from '@/modules/teacher/TeacherSettingsPage';
-import { ProfilePage } from '@/modules/profile/ProfilePage';
+const TeacherLayout = React.lazy(() =>
+  import('@/modules/teacher/TeacherLayout').then((m) => ({ default: m.TeacherLayout }))
+);
+const TeacherOverviewPage = React.lazy(() =>
+  import('@/modules/teacher/TeacherOverviewPage').then((m) => ({
+    default: m.TeacherOverviewPage,
+  }))
+);
+const TeacherCoursesPage = React.lazy(() =>
+  import('@/modules/teacher/TeacherCoursesPage').then((m) => ({ default: m.TeacherCoursesPage }))
+);
+const TeacherAssessmentsPage = React.lazy(() =>
+  import('@/modules/teacher/TeacherAssessmentsPage').then((m) => ({
+    default: m.TeacherAssessmentsPage,
+  }))
+);
+const TeacherAccessCodesPage = React.lazy(() =>
+  import('@/modules/teacher/TeacherAccessCodesPage').then((m) => ({
+    default: m.TeacherAccessCodesPage,
+  }))
+);
+const TeacherStudentsPage = React.lazy(() =>
+  import('@/modules/teacher/TeacherStudentsPage').then((m) => ({
+    default: m.TeacherStudentsPage,
+  }))
+);
+const TeacherSettingsPage = React.lazy(() =>
+  import('@/modules/teacher/TeacherSettingsPage').then((m) => ({
+    default: m.TeacherSettingsPage,
+  }))
+);
+const ProfilePage = React.lazy(() =>
+  import('@/modules/profile/ProfilePage').then((m) => ({ default: m.ProfilePage }))
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -41,63 +89,65 @@ const AppRoutes: React.FC = () => {
   const { tenant } = useTenant();
 
   return (
-    <Routes>
-      {/* Public Lazy-Loaded Tenant Theme Landing Page */}
-      <Route path="/" element={<LazyThemeLandingPage themeKey={tenant.theme_key} />} />
+    <Suspense fallback={<LoadingScreen message="جاري تحميل الصفحة..." />}>
+      <Routes>
+        {/* Public Lazy-Loaded Tenant Theme Landing Page */}
+        <Route path="/" element={<LazyThemeLandingPage themeKey={tenant.theme_key} />} />
 
-      {/* Public SEO-Indexable Course Syllabus Preview (Metadata only — ZERO video_id/pdf_url) */}
-      <Route path="/course/:courseId" element={<PublicCoursePreviewPage />} />
+        {/* Public SEO-Indexable Course Syllabus Preview (Metadata only — ZERO video_id/pdf_url) */}
+        <Route path="/course/:courseId" element={<PublicCoursePreviewPage />} />
 
-      {/* Phone + Password Authentication */}
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
+        {/* Phone + Password Authentication */}
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
 
-      {/* Student Portal (/student) */}
-      <Route
-        path="/student"
-        element={
-          <ProtectedRoute allowedRoles={['student', 'teacher', 'assistant', 'super_admin']}>
-            <StudentLayout />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<StudentDashboardPage />} />
-        <Route path="courses/:courseId" element={<CourseViewerPage />} />
-        <Route path="results" element={<StudentResultsPage />} />
-        <Route path="profile" element={<ProfilePage />} />
-      </Route>
+        {/* Student Portal (/student) */}
+        <Route
+          path="/student"
+          element={
+            <ProtectedRoute allowedRoles={['student', 'teacher', 'assistant', 'super_admin']}>
+              <StudentLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<StudentDashboardPage />} />
+          <Route path="courses/:courseId" element={<CourseViewerPage />} />
+          <Route path="results" element={<StudentResultsPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+        </Route>
 
-      {/* Focused Fullscreen-Friendly Assessment Runner */}
-      <Route
-        path="/student/assessments/:assessmentId"
-        element={
-          <ProtectedRoute allowedRoles={['student', 'teacher', 'assistant', 'super_admin']}>
-            <ExamRunnerPage />
-          </ProtectedRoute>
-        }
-      />
+        {/* Focused Fullscreen-Friendly Assessment Runner */}
+        <Route
+          path="/student/assessments/:assessmentId"
+          element={
+            <ProtectedRoute allowedRoles={['student', 'teacher', 'assistant', 'super_admin']}>
+              <ExamRunnerPage />
+            </ProtectedRoute>
+          }
+        />
 
-      {/* Teacher Dashboard (/teacher) */}
-      <Route
-        path="/teacher"
-        element={
-          <ProtectedRoute allowedRoles={['teacher', 'assistant', 'super_admin']}>
-            <TeacherLayout />
-          </ProtectedRoute>
-        }
-      >
-        <Route index element={<TeacherOverviewPage />} />
-        <Route path="courses" element={<TeacherCoursesPage />} />
-        <Route path="assessments" element={<TeacherAssessmentsPage />} />
-        <Route path="codes" element={<TeacherAccessCodesPage />} />
-        <Route path="students" element={<TeacherStudentsPage />} />
-        <Route path="settings" element={<TeacherSettingsPage />} />
-        <Route path="profile" element={<ProfilePage />} />
-      </Route>
+        {/* Teacher Dashboard (/teacher) */}
+        <Route
+          path="/teacher"
+          element={
+            <ProtectedRoute allowedRoles={['teacher', 'assistant', 'super_admin']}>
+              <TeacherLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<TeacherOverviewPage />} />
+          <Route path="courses" element={<TeacherCoursesPage />} />
+          <Route path="assessments" element={<TeacherAssessmentsPage />} />
+          <Route path="codes" element={<TeacherAccessCodesPage />} />
+          <Route path="students" element={<TeacherStudentsPage />} />
+          <Route path="settings" element={<TeacherSettingsPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+        </Route>
 
-      {/* Catch-all Redirect */}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        {/* Catch-all Redirect */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   );
 };
 
@@ -120,4 +170,3 @@ export const App: React.FC = () => {
 };
 
 export default App;
-
