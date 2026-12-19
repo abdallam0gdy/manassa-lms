@@ -120,6 +120,26 @@ function clampSocialText(text: string, maxLen: number): string {
   return `${(lastSpace > maxLen * 0.6 ? sliced.slice(0, lastSpace) : sliced).trim()}…`;
 }
 
+function resolvePreferredSiteName(tenant: EdgeTenant): string {
+  const seo = tenant.settings?.seo || {};
+  const hero = tenant.hero_config || {};
+  const metaTitle = seo.meta_title?.trim() || '';
+  if (metaTitle.includes('|')) {
+    const firstPart = metaTitle.split('|')[0].trim();
+    if (firstPart.length >= 4 && firstPart.length <= 36) {
+      return firstPart;
+    }
+  }
+  const brand = (tenant.brand_name || '').trim();
+  if (brand.length <= 32) {
+    return brand;
+  }
+  if (hero.teacher_name?.trim()) {
+    return `منصة ${hero.teacher_name.trim()}`;
+  }
+  return clampSocialText(brand, 32);
+}
+
 function splitListField(raw: string | undefined): string[] {
   if (!raw) return [];
   return raw
@@ -149,6 +169,14 @@ export function buildLandingSeoPayload(
     `المنصة التعليمية الرسمية لـ ${hero.teacher_name || tenant.brand_name} لطلاب الثانوية العامة والبكالوريا المصرية — محاضرات مصورة عالية الجودة، امتحانات إلكترونية، واجبات، ومتابعة مستمرة.`;
 
   const alternateNames = splitListField(seo.alternate_names);
+  const preferredSiteName = resolvePreferredSiteName(tenant);
+  const websiteAlternateNames = Array.from(
+    new Set(
+      [tenant.brand_name, hero.teacher_name, ...alternateNames]
+        .map((v) => (v || '').trim())
+        .filter((v) => Boolean(v) && v !== preferredSiteName)
+    )
+  ).slice(0, 6);
   const areasList = splitListField(seo.areas);
   const centersList = splitListField(seo.centers);
   const topicsList = splitListField(seo.topics);
@@ -241,16 +269,16 @@ export function buildLandingSeoPayload(
   };
 
   const graph: Record<string, unknown>[] = [
-    orgNode,
     {
       '@type': 'WebSite',
       '@id': `${origin}/#website`,
-      name: tenant.brand_name,
-      ...(alternateNames.length > 0 ? { alternateName: alternateNames[0] } : {}),
+      name: preferredSiteName,
+      ...(websiteAlternateNames.length > 0 ? { alternateName: websiteAlternateNames } : {}),
       url: canonicalUrl,
       inLanguage: 'ar-EG',
       publisher: { '@id': `${origin}/#organization` },
     },
+    orgNode,
   ];
 
   if (hero.teacher_name) {
@@ -433,8 +461,10 @@ export function buildLandingSeoPayload(
     .filter(Boolean)
     .join(' ');
 
-  const srOnlyFallbackHtml = `<div class="edge-seo-shell" lang="ar" dir="rtl"><header><h1>${escapeHtml(
-    hero.headline?.trim() || tenant.brand_name
+  const srOnlyFallbackHtml = `<div class="edge-seo-shell" lang="ar" dir="rtl"><header><p><strong>${escapeHtml(
+    preferredSiteName
+  )}</strong></p><h1>${escapeHtml(
+    hero.headline?.trim() || preferredSiteName
   )}</h1>${
     hero.teacher_name
       ? `<p>${escapeHtml(hero.teacher_name)}${
@@ -460,7 +490,7 @@ export function buildLandingSeoPayload(
     keywords,
     ogType: 'website',
     ogImage,
-    siteName: tenant.brand_name,
+    siteName: preferredSiteName,
     googleSiteVerification: sanitizeVerificationToken(seo.google_site_verification),
     clarityProjectId: sanitizeClarityId(seo.clarity_project_id),
     jsonLd: {
@@ -629,7 +659,7 @@ export function buildCourseSeoPayload(
     keywords,
     ogType: 'article',
     ogImage,
-    siteName: tenant.brand_name,
+    siteName: resolvePreferredSiteName(tenant),
     googleSiteVerification: sanitizeVerificationToken(seo.google_site_verification),
     clarityProjectId: sanitizeClarityId(seo.clarity_project_id),
     jsonLd: {
@@ -681,6 +711,7 @@ export function renderHeadInjectionHtml(payload: PageSeoPayload, origin?: string
 
   // Open Graph & Twitter Cards (WhatsApp, Facebook, X, Telegram rich previews)
   parts.push(
+    `<meta name="application-name" content="${escapeHtml(payload.siteName)}" />`,
     `<meta property="og:type" content="${escapeHtml(payload.ogType)}" />`,
     `<meta property="og:locale" content="ar_EG" />`,
     `<meta property="og:site_name" content="${escapeHtml(payload.siteName)}" />`,
