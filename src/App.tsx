@@ -51,6 +51,11 @@ const TeacherOverviewPage = React.lazy(() =>
 const TeacherCoursesPage = React.lazy(() =>
   import('@/modules/teacher/TeacherCoursesPage').then((m) => ({ default: m.TeacherCoursesPage }))
 );
+const TeacherCourseDetailPage = React.lazy(() =>
+  import('@/modules/teacher/TeacherCourseDetailPage').then((m) => ({
+    default: m.TeacherCourseDetailPage,
+  }))
+);
 const TeacherAssessmentsPage = React.lazy(() =>
   import('@/modules/teacher/TeacherAssessmentsPage').then((m) => ({
     default: m.TeacherAssessmentsPage,
@@ -137,6 +142,7 @@ const AppRoutes: React.FC = () => {
         >
           <Route index element={<TeacherOverviewPage />} />
           <Route path="courses" element={<TeacherCoursesPage />} />
+          <Route path="courses/:courseId" element={<TeacherCourseDetailPage />} />
           <Route path="assessments" element={<TeacherAssessmentsPage />} />
           <Route path="codes" element={<TeacherAccessCodesPage />} />
           <Route path="students" element={<TeacherStudentsPage />} />

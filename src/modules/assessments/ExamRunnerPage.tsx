@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -102,6 +102,8 @@ function formatCountdown(totalSeconds: number): string {
 
 export const ExamRunnerPage: React.FC = () => {
   const { assessmentId } = useParams<{ assessmentId: string }>();
+  const [searchParams] = useSearchParams();
+  const returnCourseIdParam = searchParams.get('fromCourse');
   const { tenant } = useTenant();
   const { profile } = useAuth();
   const toast = useToast();
@@ -559,6 +561,8 @@ export const ExamRunnerPage: React.FC = () => {
                 ? 'لم يحن موعد بدء الاختبار بعد'
                 : initErrorCode === 'EXAM_CLOSED'
                 ? 'تم إغلاق الاختبار'
+                : initErrorCode === 'PREREQUISITE_LOCKED'
+                ? 'الاختبار مقفل بشروط مسبقة'
                 : 'لا يمكن بدء الاختبار'}
             </h2>
             <p className="text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed">
@@ -574,9 +578,9 @@ export const ExamRunnerPage: React.FC = () => {
               </div>
             )}
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              {initCourseId ? (
+              {returnCourseIdParam || initCourseId ? (
                 <Link
-                  to={`/student/courses/${initCourseId}`}
+                  to={`/student/courses/${returnCourseIdParam || initCourseId}`}
                   className="px-6 h-10 inline-flex items-center rounded-full bg-brand-primary text-white font-bold text-sm shadow-md shadow-brand-primary/20"
                 >
                   العودة إلى الكورس
@@ -672,7 +676,7 @@ export const ExamRunnerPage: React.FC = () => {
                 </button>
               )}
               <Link
-                to={`/student/courses/${assessment.course_id}`}
+                to={`/student/courses/${returnCourseIdParam || assessment.course_id}`}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 h-11 rounded-full bg-brand-primary text-white font-extrabold text-sm shadow-lg shadow-brand-primary/20 hover:opacity-95 transition-opacity"
               >
                 <span>العودة إلى محاضرات الكورس</span>

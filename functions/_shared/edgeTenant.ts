@@ -90,9 +90,19 @@ export interface EdgePublicCoursePreview {
     order_index: number;
     created_at: string;
   };
+  sections?: Array<{
+    id: string;
+    title: string;
+    description: string | null;
+    order_index: number;
+    has_unlock_rule: boolean;
+  }>;
   lessons: Array<{
     id: string;
+    section_id?: string | null;
     section_title: string | null;
+    item_type?: 'video' | 'pdf' | 'assessment';
+    assessment_id?: string | null;
     title: string;
     description: string | null;
     order_index: number;

@@ -7,6 +7,7 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronDown,
+  ClipboardCheck,
   Clock,
   FileCheck2,
   FileText,
@@ -65,6 +66,7 @@ export const PublicCoursePreviewPage: React.FC = () => {
   });
 
   const course = preview?.course ?? null;
+  const previewSections = preview?.sections ?? [];
   const lessons = preview?.lessons ?? [];
   const assessments = preview?.assessments ?? [];
 
@@ -83,7 +85,7 @@ export const PublicCoursePreviewPage: React.FC = () => {
       : `الكورس غير متاح | ${tenant.brand_name}`,
     description: course
       ? course.description?.trim() ||
-        `اشترك في كورس ${course.title} لطلاب ${gradeLabel} على ${tenant.brand_name} — ${lessons.length} محاضرة و${assessments.length} اختبار وواجب.`
+        `اشترك في كورس ${course.title} لطلاب ${gradeLabel} على ${tenant.brand_name} — ${lessons.length} محاضرة ومحتوى تعليمي و${assessments.length} اختبار وواجب.`
       : undefined,
     canonicalOrigin: resolveTenantCanonicalOrigin(tenant),
     canonicalPath: course ? `/course/${course.id}` : '/',
@@ -91,18 +93,46 @@ export const PublicCoursePreviewPage: React.FC = () => {
   });
 
   const groupedSections = useMemo(() => {
-    const groups: { title: string; items: PublicCoursePreviewLesson[] }[] = [];
+    const sectionMetaById = new Map(previewSections.map((s) => [s.id, s]));
+    const groups: {
+      key: string;
+      title: string;
+      description: string | null;
+      hasUnlockRule: boolean;
+      items: PublicCoursePreviewLesson[];
+    }[] = [];
+
+    // Seed real sections first so order matches teacher's Course Studio
+    previewSections.forEach((sec) => {
+      groups.push({
+        key: sec.id,
+        title: sec.title,
+        description: sec.description || null,
+        hasUnlockRule: Boolean(sec.has_unlock_rule),
+        items: [],
+      });
+    });
+
     lessons.forEach((lesson) => {
-      const sectionName = lesson.section_title?.trim() || 'محاضرات الكورس';
-      const existing = groups.find((g) => g.title === sectionName);
+      const matchedMeta = lesson.section_id ? sectionMetaById.get(lesson.section_id) : undefined;
+      const sectionName = matchedMeta?.title || lesson.section_title?.trim() || 'محتوى الكورس';
+      const groupKey = lesson.section_id || `title:${sectionName}`;
+      const existing = groups.find((g) => g.key === groupKey);
       if (existing) {
         existing.items.push(lesson);
       } else {
-        groups.push({ title: sectionName, items: [lesson] });
+        groups.push({
+          key: groupKey,
+          title: sectionName,
+          description: matchedMeta?.description || null,
+          hasUnlockRule: Boolean(matchedMeta?.has_unlock_rule),
+          items: [lesson],
+        });
       }
     });
-    return groups;
-  }, [lessons]);
+
+    return groups.filter((g) => g.items.length > 0);
+  }, [lessons, previewSections]);
 
   const globalLessonNumbers = useMemo(() => {
     const map = new Map<string, number>();
@@ -110,18 +140,48 @@ export const PublicCoursePreviewPage: React.FC = () => {
     return map;
   }, [lessons]);
 
+  const standaloneAssessmentIds = useMemo(() => {
+    const set = new Set<string>();
+    lessons.forEach((l) => {
+      if ((l.item_type || 'video') === 'assessment' && l.assessment_id) {
+        set.add(l.assessment_id);
+      }
+    });
+    return set;
+  }, [lessons]);
+
+  const assessmentsById = useMemo(() => {
+    const map = new Map<string, PublicCoursePreviewAssessment>();
+    assessments.forEach((a) => map.set(a.id, a));
+    return map;
+  }, [assessments]);
+
   const assessmentsByLesson = useMemo(() => {
     const map = new Map<string, PublicCoursePreviewAssessment[]>();
     assessments.forEach((a) => {
+      if (standaloneAssessmentIds.has(a.id)) return;
       const key = a.lesson_id || '__course__';
       const list = map.get(key) || [];
       list.push(a);
       map.set(key, list);
     });
     return map;
-  }, [assessments]);
+  }, [assessments, standaloneAssessmentIds]);
 
   const generalCourseAssessments = assessmentsByLesson.get('__course__') || [];
+  const itemCounts = useMemo(() => {
+    let videos = 0;
+    let pdfs = 0;
+    let exams = 0;
+    lessons.forEach((l) => {
+      const t = l.item_type || 'video';
+      if (t === 'pdf') pdfs += 1;
+      else if (t === 'assessment') exams += 1;
+      else videos += 1;
+    });
+    return { videos, pdfs, exams: Math.max(exams, assessments.length) };
+  }, [lessons, assessments.length]);
+
   const freePreviewCount = useMemo(
     () => lessons.filter((l) => l.is_free_preview).length,
     [lessons]
@@ -250,11 +310,17 @@ export const PublicCoursePreviewPage: React.FC = () => {
                     <div className="flex flex-wrap items-center gap-4 pt-1 text-xs sm:text-sm font-bold text-zinc-600 dark:text-zinc-300 tabular-nums">
                       <span className="inline-flex items-center gap-1.5">
                         <PlayCircle className="w-4 h-4 text-brand-primary" />
-                        <span>{lessons.length} محاضرة</span>
+                        <span>{itemCounts.videos} محاضرة فيديو</span>
                       </span>
+                      {itemCounts.pdfs > 0 && (
+                        <span className="inline-flex items-center gap-1.5">
+                          <FileText className="w-4 h-4 text-emerald-500" />
+                          <span>{itemCounts.pdfs} ملف ومذكرة</span>
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1.5">
                         <FileCheck2 className="w-4 h-4 text-brand-primary" />
-                        <span>{assessments.length} اختبار وواجب</span>
+                        <span>{itemCounts.exams} اختبار وواجب</span>
                       </span>
                       {(tenant.hero_config.teacher_name || tenant.brand_name) && (
                         <span className="inline-flex items-center gap-1.5">
@@ -279,7 +345,7 @@ export const PublicCoursePreviewPage: React.FC = () => {
                     <div className="flex flex-wrap items-center gap-2.5">
                       {isAuthenticated ? (
                         <Link
-                          to={isStaff ? '/teacher/courses' : `/student/courses/${course.id}`}
+                          to={isStaff ? `/teacher/courses/${course.id}` : `/student/courses/${course.id}`}
                           className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 h-11 rounded-full bg-brand-primary text-white text-sm font-extrabold shadow-lg shadow-brand-primary/25 hover:opacity-95 transition-opacity"
                         >
                           <PlayCircle className="w-4 h-4" />
@@ -341,7 +407,9 @@ export const PublicCoursePreviewPage: React.FC = () => {
                         منهج ومحتوى الكورس
                       </h2>
                       <p className="text-[11px] sm:text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
-                        {lessons.length} محاضرة • {assessments.length} اختبار وواجب
+                        {itemCounts.videos} محاضرة
+                        {itemCounts.pdfs > 0 ? ` • ${itemCounts.pdfs} ملف` : ''}
+                        {itemCounts.exams > 0 ? ` • ${itemCounts.exams} اختبار وواجب` : ''}
                       </p>
                     </div>
                   </div>
@@ -349,26 +417,39 @@ export const PublicCoursePreviewPage: React.FC = () => {
 
                 {lessons.length === 0 && generalCourseAssessments.length === 0 ? (
                   <div className="p-10 text-center text-sm font-bold text-zinc-500 dark:text-zinc-400">
-                    جاري تجهيز وإضافة محاضرات هذا الكورس قريباً.
+                    جاري تجهيز وإضافة محتوى هذا الكورس قريباً.
                   </div>
                 ) : (
                   <div className="divide-y divide-zinc-100 dark:divide-white/[0.06]">
                     {groupedSections.map((group) => {
-                      const isCollapsed = Boolean(collapsedSections[group.title]);
+                      const isCollapsed = Boolean(collapsedSections[group.key]);
                       return (
-                        <div key={group.title}>
+                        <div key={group.key}>
                           <button
                             type="button"
-                            onClick={() => toggleSection(group.title)}
+                            onClick={() => toggleSection(group.key)}
                             className="w-full px-5 sm:px-6 py-3.5 flex items-center justify-between gap-3 bg-zinc-50/70 dark:bg-white/[0.02] hover:bg-zinc-100/70 dark:hover:bg-white/[0.04] transition-colors text-right"
                           >
-                            <div>
-                              <h3 className="text-sm font-extrabold text-zinc-900 dark:text-zinc-100">
-                                {group.title}
-                              </h3>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-sm font-extrabold text-zinc-900 dark:text-zinc-100">
+                                  {group.title}
+                                </h3>
+                                {group.hasUnlockRule && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px] font-extrabold">
+                                    <Lock className="w-2.5 h-2.5" />
+                                    <span>يُفتح بشروط</span>
+                                  </span>
+                                )}
+                              </div>
+                              {group.description && (
+                                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 line-clamp-1">
+                                  {group.description}
+                                </p>
+                              )}
                               <p className="text-[11px] text-zinc-500 dark:text-zinc-400 tabular-nums mt-0.5">
                                 {group.items.length}{' '}
-                                {group.items.length === 1 ? 'محاضرة' : 'محاضرات'}
+                                {group.items.length === 1 ? 'عنصر' : 'عناصر'}
                               </p>
                             </div>
                             <ChevronDown
@@ -381,20 +462,35 @@ export const PublicCoursePreviewPage: React.FC = () => {
                           {!isCollapsed && (
                             <div className="p-3 sm:p-4 space-y-2">
                               {group.items.map((lesson) => {
+                                const itemType = lesson.item_type || 'video';
                                 const num = globalLessonNumbers.get(lesson.id) || 1;
                                 const linkedExams = assessmentsByLesson.get(lesson.id) || [];
+                                const standaloneExamMeta =
+                                  itemType === 'assessment' && lesson.assessment_id
+                                    ? assessmentsById.get(lesson.assessment_id)
+                                    : undefined;
 
                                 return (
                                   <div key={lesson.id} className="space-y-1.5">
                                     <div className="rounded-2xl border border-zinc-200/70 dark:border-white/[0.07] bg-white/70 dark:bg-white/[0.015] p-3.5 sm:p-4 flex items-start gap-3">
                                       <div
                                         className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 text-xs font-extrabold tabular-nums ${
-                                          lesson.is_free_preview
+                                          itemType === 'pdf'
+                                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                                            : itemType === 'assessment'
+                                            ? 'bg-violet-500/15 text-violet-700 dark:text-violet-300'
+                                            : lesson.is_free_preview
                                             ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
                                             : 'bg-zinc-100 dark:bg-white/[0.07] text-zinc-600 dark:text-zinc-300'
                                         }`}
                                       >
-                                        {String(num).padStart(2, '0')}
+                                        {itemType === 'pdf' ? (
+                                          <FileText className="w-4 h-4" />
+                                        ) : itemType === 'assessment' ? (
+                                          <ClipboardCheck className="w-4 h-4" />
+                                        ) : (
+                                          String(num).padStart(2, '0')
+                                        )}
                                       </div>
 
                                       <div className="flex-1 min-w-0">
@@ -402,7 +498,19 @@ export const PublicCoursePreviewPage: React.FC = () => {
                                           <p className="text-sm font-extrabold text-zinc-900 dark:text-zinc-100 leading-snug">
                                             {lesson.title}
                                           </p>
-                                          <span className="shrink-0">
+                                          <span className="shrink-0 flex items-center gap-1.5">
+                                            {itemType === 'pdf' && (
+                                              <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold">
+                                                ملف PDF
+                                              </span>
+                                            )}
+                                            {itemType === 'assessment' && (
+                                              <span className="px-2 py-0.5 rounded-full bg-violet-500/10 text-violet-700 dark:text-violet-300 text-[10px] font-extrabold">
+                                                {standaloneExamMeta?.type === 'homework'
+                                                  ? 'واجب'
+                                                  : 'امتحان'}
+                                              </span>
+                                            )}
                                             {lesson.is_free_preview ? (
                                               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-[11px] font-extrabold">
                                                 <Sparkles className="w-3 h-3" />
@@ -423,22 +531,30 @@ export const PublicCoursePreviewPage: React.FC = () => {
                                           </p>
                                         )}
 
-                                        {(lesson.has_pdf || lesson.has_prerequisite) && (
+                                        {(itemType === 'video' && lesson.has_pdf) ||
+                                        lesson.has_prerequisite ||
+                                        standaloneExamMeta?.duration_minutes ? (
                                           <div className="flex flex-wrap items-center gap-2 mt-2">
-                                            {lesson.has_pdf && (
+                                            {itemType === 'video' && lesson.has_pdf && (
                                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brand-primary/10 text-brand-primary text-[10px] font-extrabold">
                                                 <FileText className="w-3 h-3" />
                                                 <span>مذكرة PDF مرفقة</span>
                                               </span>
                                             )}
+                                            {standaloneExamMeta?.duration_minutes && (
+                                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-white/[0.06] text-zinc-600 dark:text-zinc-300 text-[10px] font-bold tabular-nums">
+                                                <Clock className="w-3 h-3" />
+                                                <span>{standaloneExamMeta.duration_minutes} دقيقة</span>
+                                              </span>
+                                            )}
                                             {lesson.has_prerequisite && (
                                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
                                                 <CheckCircle2 className="w-3 h-3" />
-                                                <span>تُفتح بعد اجتياز اختبار سابق</span>
+                                                <span>يُفتح بعد استيفاء شرط مسبق</span>
                                               </span>
                                             )}
                                           </div>
-                                        )}
+                                        ) : null}
                                       </div>
                                     </div>
 
@@ -530,7 +646,7 @@ export const PublicCoursePreviewPage: React.FC = () => {
                   <div className="pt-3 border-t border-zinc-100 dark:border-white/[0.07] space-y-2.5">
                     {isAuthenticated ? (
                       <Link
-                        to={isStaff ? '/teacher/courses' : `/student/courses/${course.id}`}
+                        to={isStaff ? `/teacher/courses/${course.id}` : `/student/courses/${course.id}`}
                         className="w-full inline-flex items-center justify-center gap-2 h-11 rounded-full bg-brand-primary text-white text-sm font-extrabold shadow-md shadow-brand-primary/20 hover:opacity-95 transition-opacity"
                       >
                         <PlayCircle className="w-4 h-4" />

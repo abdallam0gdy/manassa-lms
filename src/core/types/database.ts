@@ -4,9 +4,46 @@ export type EducationType = 'arabic' | 'languages';
 export type StudyMode = 'online' | 'center';
 export type VideoProvider = 'youtube' | 'bunny';
 export type PdfSourceType = 'external_link' | 'supabase_storage' | 'r2';
+export type CurriculumItemType = 'video' | 'pdf' | 'assessment';
 export type AssessmentType = 'exam' | 'homework';
 export type QuestionType = 'mcq' | 'true_false' | 'essay';
 export type SubmissionStatus = 'in_progress' | 'pending_review' | 'graded';
+
+export type UnlockRule =
+  | {
+      mode: 'section_assessments';
+      section_id: string;
+      scope: 'all' | 'exam' | 'homework';
+      min_percentage: number;
+    }
+  | {
+      mode: 'specific_assessments';
+      assessment_ids: string[];
+      match: 'all' | 'any';
+      min_percentage: number;
+    }
+  | {
+      mode: 'lesson_watch';
+      lesson_ids: string[];
+      min_watch_percentage: number;
+    }
+  | {
+      mode: 'section_complete';
+      section_id: string;
+      min_watch_percentage: number;
+      min_pass_percentage: number;
+    };
+
+export interface CourseSection {
+  id: string;
+  tenant_id: string;
+  course_id: string;
+  title: string;
+  description: string | null;
+  order_index: number;
+  unlock_rule: UnlockRule | null;
+  created_at: string;
+}
 
 export interface AcademicTrackItem {
   id: string;
@@ -124,9 +161,20 @@ export interface PublicCourseCatalogItem extends Course {
   has_free_preview: boolean;
 }
 
+export interface PublicCoursePreviewSection {
+  id: string;
+  title: string;
+  description: string | null;
+  order_index: number;
+  has_unlock_rule: boolean;
+}
+
 export interface PublicCoursePreviewLesson {
   id: string;
+  section_id?: string | null;
   section_title: string | null;
+  item_type?: CurriculumItemType;
+  assessment_id?: string | null;
   title: string;
   description: string | null;
   order_index: number;
@@ -159,6 +207,7 @@ export interface PublicCoursePreviewData {
     order_index: number;
     created_at: string;
   };
+  sections?: PublicCoursePreviewSection[];
   lessons: PublicCoursePreviewLesson[];
   assessments: PublicCoursePreviewAssessment[];
 }
@@ -167,16 +216,20 @@ export interface Lesson {
   id: string;
   tenant_id: string;
   course_id: string;
+  section_id?: string | null;
   section_title: string | null;
+  item_type?: CurriculumItemType;
+  assessment_id?: string | null;
   title: string;
   description: string | null;
   order_index: number;
-  video_provider: VideoProvider;
-  video_id: string;
+  video_provider: VideoProvider | null;
+  video_id: string | null;
   max_views: number | null;
   pdf_source_type: PdfSourceType | null;
   pdf_url: string | null;
   allow_pdf_download?: boolean;
+  unlock_rule?: UnlockRule | null;
   prerequisite_assessment_id: string | null;
   min_pass_percentage: number;
   is_free_preview: boolean;
@@ -186,7 +239,18 @@ export interface Lesson {
 export interface CurriculumLesson {
   id: string;
   course_id: string;
+  section_id?: string | null;
   section_title: string | null;
+  section_order_index?: number;
+  section_unlock_rule?: UnlockRule | null;
+  section_is_unlocked?: boolean;
+  section_lock_reason?: string | null;
+  item_type?: CurriculumItemType;
+  assessment_id?: string | null;
+  assessment_title?: string | null;
+  assessment_type?: AssessmentType | null;
+  assessment_duration_minutes?: number | null;
+  assessment_max_attempts?: number | null;
   title: string;
   description: string | null;
   order_index: number;
@@ -195,12 +259,15 @@ export interface CurriculumLesson {
   pdf_source_type: PdfSourceType | null;
   pdf_url: string | null;
   allow_pdf_download?: boolean;
+  unlock_rule?: UnlockRule | null;
   prerequisite_assessment_id: string | null;
   prerequisite_assessment_title: string | null;
   min_pass_percentage: number;
   is_free_preview: boolean;
   is_unlocked: boolean;
   lock_reason: string | null;
+  lock_target_assessment_id?: string | null;
+  lock_target_lesson_id?: string | null;
   max_views?: number | null;
   views_consumed?: number;
   extra_views_granted?: number;
