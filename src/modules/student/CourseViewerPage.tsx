@@ -552,11 +552,11 @@ export const CourseViewerPage: React.FC = () => {
           الكورس المطلوب غير موجود أو غير متاح حالياً
         </p>
         <Link
-          to="/student"
+          to={isStaff ? '/teacher/courses' : '/student'}
           className="inline-flex items-center gap-2 px-5 h-10 rounded-full bg-brand-primary text-white text-sm font-bold shadow-md shadow-brand-primary/20"
         >
           <ArrowRight className="w-4 h-4" />
-          <span>العودة إلى كورساتي</span>
+          <span>{isStaff ? 'العودة إلى الكورسات' : 'العودة إلى كورساتي'}</span>
         </Link>
       </div>
     );
@@ -1719,22 +1719,31 @@ export const CourseViewerPage: React.FC = () => {
       <div className="surface-card rounded-2xl p-3.5 sm:px-5 sm:py-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <Link
-            to="/student"
+            to={isStaff ? `/teacher/courses/${course.id}` : '/student'}
             className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50 dark:bg-white/[0.03] hover:border-brand-primary/50 text-zinc-700 dark:text-zinc-200 flex items-center justify-center shrink-0 transition-colors"
-            title="العودة إلى كورساتي"
-            aria-label="العودة إلى كورساتي"
+            title={isStaff ? 'العودة إلى استوديو الكورس' : 'العودة إلى كورساتي'}
+            aria-label={isStaff ? 'العودة إلى استوديو الكورس' : 'العودة إلى كورساتي'}
           >
             <ArrowRight className="w-4 h-4" />
           </Link>
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
-              <Link to="/student" className="hover:text-brand-primary transition-colors">
-                كورساتي
+              <Link
+                to={isStaff ? `/teacher/courses/${course.id}` : '/student'}
+                className="hover:text-brand-primary transition-colors shrink-0"
+              >
+                {isStaff ? 'استوديو الكورس' : 'كورساتي'}
               </Link>
               <span>/</span>
               <span className="tabular-nums text-brand-primary font-extrabold truncate">
                 {summaryBreakdown || `${lessons.length} عنصر`}
               </span>
+              {isStaff && (
+                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-brand-primary/10 text-brand-primary text-[10px] font-extrabold shrink-0">
+                  <Eye className="w-3 h-3" />
+                  <span>معاينة المعلم</span>
+                </span>
+              )}
             </div>
             <h1 className="text-base sm:text-xl font-extrabold tracking-tight text-zinc-950 dark:text-zinc-50 truncate">
               {course.title}
@@ -1743,6 +1752,15 @@ export const CourseViewerPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {isStaff && (
+            <Link
+              to={`/teacher/courses/${course.id}`}
+              className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full border border-brand-primary/35 bg-brand-primary/[0.08] hover:bg-brand-primary/15 text-brand-primary text-xs font-extrabold transition-colors"
+            >
+              <ArrowRight className="w-3.5 h-3.5" />
+              <span>تعديل الكورس</span>
+            </Link>
+          )}
           {/* PC Theater Mode Toggle (when viewing video) */}
           {activeItemType === 'video' && (
             <button

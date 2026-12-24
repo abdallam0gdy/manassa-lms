@@ -105,7 +105,7 @@ export const ExamRunnerPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const returnCourseIdParam = searchParams.get('fromCourse');
   const { tenant } = useTenant();
-  const { profile } = useAuth();
+  const { profile, isStaff } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -580,7 +580,11 @@ export const ExamRunnerPage: React.FC = () => {
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               {returnCourseIdParam || initCourseId ? (
                 <Link
-                  to={`/student/courses/${returnCourseIdParam || initCourseId}`}
+                  to={
+                    isStaff
+                      ? `/teacher/courses/${returnCourseIdParam || initCourseId}/preview`
+                      : `/student/courses/${returnCourseIdParam || initCourseId}`
+                  }
                   className="px-6 h-10 inline-flex items-center rounded-full bg-brand-primary text-white font-bold text-sm shadow-md shadow-brand-primary/20"
                 >
                   العودة إلى الكورس
@@ -676,7 +680,11 @@ export const ExamRunnerPage: React.FC = () => {
                 </button>
               )}
               <Link
-                to={`/student/courses/${returnCourseIdParam || assessment.course_id}`}
+                to={
+                  isStaff
+                    ? `/teacher/courses/${returnCourseIdParam || assessment.course_id}/preview`
+                    : `/student/courses/${returnCourseIdParam || assessment.course_id}`
+                }
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 h-11 rounded-full bg-brand-primary text-white font-extrabold text-sm shadow-lg shadow-brand-primary/20 hover:opacity-95 transition-opacity"
               >
                 <span>العودة إلى محاضرات الكورس</span>

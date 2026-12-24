@@ -1316,7 +1316,7 @@ export const TeacherCourseDetailPage: React.FC = () => {
             <span>فحص مصدر المذكرة</span>
           </button>
           <Link
-            to={`/student/courses/${course.id}`}
+            to={`/teacher/courses/${course.id}/preview`}
             className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-full border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#111114] text-xs font-extrabold hover:border-brand-primary"
           >
             <PlayCircle className="w-3.5 h-3.5 text-brand-primary" />

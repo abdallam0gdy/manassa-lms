@@ -601,7 +601,7 @@ export const LandingPage: React.FC = () => {
                     <Link
                       to={
                         isStaff
-                          ? '/teacher/courses'
+                          ? `/teacher/courses/${course.id}`
                           : isAuthenticated
                           ? `/student/courses/${course.id}`
                           : `/course/${course.id}`

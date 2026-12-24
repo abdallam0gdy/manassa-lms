@@ -627,7 +627,7 @@ export const TeacherCoursesPage: React.FC = () => {
                       </Link>
 
                       <Link
-                        to={`/student/courses/${course.id}`}
+                        to={`/teacher/courses/${course.id}/preview`}
                         className="p-2.5 rounded-xl border border-zinc-200 dark:border-white/10 text-zinc-600 dark:text-zinc-300 hover:border-brand-primary"
                         title="معاينة كطالب"
                       >

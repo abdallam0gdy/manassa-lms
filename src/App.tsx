@@ -1,12 +1,12 @@
 import React, { Suspense } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ColorModeProvider } from '@/core/hooks/useColorMode';
 import { ToastProvider } from '@/core/components/ToastProvider';
 import { LoadingScreen } from '@/core/components/LoadingScreen';
 import { TenantProvider, useTenant } from '@/core/tenant/TenantProvider';
 import { LazyThemeLandingPage } from '@/core/tenant/ThemeRegistry';
-import { AuthProvider } from '@/core/security/AuthProvider';
+import { AuthProvider, useAuth } from '@/core/security/AuthProvider';
 import { ProtectedRoute } from '@/core/security/ProtectedRoute';
 
 // Route-level code splitting keeps the public Landing Page bundle lean on mobile
@@ -90,6 +90,15 @@ const queryClient = new QueryClient({
   },
 });
 
+const StaffAwareCourseViewer: React.FC = () => {
+  const { isStaff } = useAuth();
+  const { courseId } = useParams<{ courseId: string }>();
+  if (isStaff && courseId) {
+    return <Navigate to={`/teacher/courses/${courseId}/preview`} replace />;
+  }
+  return <CourseViewerPage />;
+};
+
 const AppRoutes: React.FC = () => {
   const { tenant } = useTenant();
 
@@ -116,7 +125,7 @@ const AppRoutes: React.FC = () => {
           }
         >
           <Route index element={<StudentDashboardPage />} />
-          <Route path="courses/:courseId" element={<CourseViewerPage />} />
+          <Route path="courses/:courseId" element={<StaffAwareCourseViewer />} />
           <Route path="results" element={<StudentResultsPage />} />
           <Route path="profile" element={<ProfilePage />} />
         </Route>
@@ -143,6 +152,7 @@ const AppRoutes: React.FC = () => {
           <Route index element={<TeacherOverviewPage />} />
           <Route path="courses" element={<TeacherCoursesPage />} />
           <Route path="courses/:courseId" element={<TeacherCourseDetailPage />} />
+          <Route path="courses/:courseId/preview" element={<CourseViewerPage />} />
           <Route path="assessments" element={<TeacherAssessmentsPage />} />
           <Route path="codes" element={<TeacherAccessCodesPage />} />
           <Route path="students" element={<TeacherStudentsPage />} />

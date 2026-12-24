@@ -3,14 +3,13 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Award,
   BookOpen,
+  ChevronRight,
   ExternalLink,
   GraduationCap,
   Home,
   LogOut,
   Menu,
   Moon,
-  PanelRightClose,
-  PanelRightOpen,
   Sun,
   User,
   X,
@@ -65,13 +64,28 @@ export const StudentLayout: React.FC = () => {
     <div className="min-h-screen flex bg-[#fafafa] dark:bg-[#09090b] text-zinc-900 dark:text-zinc-100">
       {/* Sleek Desktop Collapsible Sticky Sidebar */}
       <aside
-        className={`no-print hidden lg:flex lg:flex-col bg-white dark:bg-[#111114] border-l border-zinc-200/80 dark:border-white/[0.08] shrink-0 sticky top-0 self-start h-screen transition-[width] duration-200 ease-out ${
+        className={`no-print hidden lg:flex lg:flex-col relative z-40 bg-white dark:bg-[#111114] border-l border-zinc-200/80 dark:border-white/[0.08] shrink-0 sticky top-0 self-start h-screen transition-[width] duration-300 ease-out ${
           sidebarCollapsed ? 'lg:w-20' : 'lg:w-72'
         }`}
       >
+        {/* Sleek Floating Edge Collapse/Expand Arrow Button */}
+        <button
+          type="button"
+          onClick={toggleDesktopSidebar}
+          className="hidden lg:flex items-center justify-center absolute top-[22px] -left-3.5 z-40 w-7 h-7 rounded-full bg-white dark:bg-[#18181d] border border-zinc-200/90 dark:border-white/15 text-zinc-500 dark:text-zinc-300 hover:text-brand-primary hover:border-brand-primary/60 hover:bg-brand-primary/[0.06] dark:hover:bg-[#202026] shadow-md shadow-black/5 dark:shadow-black/40 hover:scale-105 active:scale-95 transition-all"
+          title={sidebarCollapsed ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية'}
+          aria-label={sidebarCollapsed ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية'}
+        >
+          <ChevronRight
+            className={`w-4 h-4 transition-transform duration-300 ease-out ${
+              sidebarCollapsed ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+
         <div
           className={`h-[72px] flex items-center border-b border-zinc-100 dark:border-white/[0.06] ${
-            sidebarCollapsed ? 'justify-center px-2' : 'justify-between gap-2 px-5'
+            sidebarCollapsed ? 'justify-center px-2' : 'px-5'
           }`}
         >
           <div className="flex items-center gap-3 min-w-0">
@@ -99,18 +113,6 @@ export const StudentLayout: React.FC = () => {
               </div>
             )}
           </div>
-
-          {!sidebarCollapsed && (
-            <button
-              type="button"
-              onClick={toggleDesktopSidebar}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-white/[0.06] transition-colors shrink-0"
-              title="تصغير القائمة الجانبية"
-              aria-label="تصغير القائمة الجانبية"
-            >
-              <PanelRightClose className="w-4 h-4" />
-            </button>
-          )}
         </div>
 
         <nav className={`flex-1 space-y-1.5 overflow-y-auto ${sidebarCollapsed ? 'p-2.5' : 'p-4'}`}>
@@ -264,19 +266,6 @@ export const StudentLayout: React.FC = () => {
               aria-label="فتح القائمة"
             >
               <Menu className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              onClick={toggleDesktopSidebar}
-              className="hidden lg:inline-flex p-2 rounded-xl border border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#111114] hover:border-brand-primary/50 text-zinc-600 dark:text-zinc-300 transition-colors shrink-0"
-              title={sidebarCollapsed ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية'}
-              aria-label={sidebarCollapsed ? 'توسيع القائمة الجانبية' : 'تصغير القائمة الجانبية'}
-            >
-              {sidebarCollapsed ? (
-                <PanelRightOpen className="w-4 h-4" />
-              ) : (
-                <PanelRightClose className="w-4 h-4" />
-              )}
             </button>
             <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-zinc-900 dark:text-zinc-50 truncate">
               منصة الطالب التعليمية
