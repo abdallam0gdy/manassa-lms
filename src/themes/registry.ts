@@ -20,6 +20,10 @@ export const THEME_REGISTRY: Record<string, ThemeComponentBundle> = {
     LandingPage: React.lazy(() => import('@/themes/shazly/LandingPage')),
     ThemeShell: React.lazy(() => import('@/themes/shazly/ThemeShell')),
   },
+  elmourakh: {
+    LandingPage: React.lazy(() => import('@/themes/elmourakh/LandingPage')),
+    ThemeShell: React.lazy(() => import('@/themes/elmourakh/ThemeShell')),
+  },
 };
 
 export function resolveThemeBundle(themeKey: string): ThemeComponentBundle {

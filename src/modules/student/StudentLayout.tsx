@@ -20,6 +20,7 @@ import { useColorMode } from '@/core/hooks/useColorMode';
 import { useStudentRealtime } from '@/core/hooks/useRealtimeSync';
 import { getGradeLabel, getTrackLabel } from '@/core/utils/egyptianAcademic';
 import { CompassLogoSVG } from '@/themes/shazly/components/CompassLogoSVG';
+import { ElmourakhMonogramBadge } from '@/themes/elmourakh/components/ElmourakhSignatureLogo';
 
 export const StudentLayout: React.FC = () => {
   const { tenant } = useTenant();
@@ -99,6 +100,8 @@ export const StudentLayout: React.FC = () => {
               <div className="w-10 h-10 shrink-0 flex items-center justify-center">
                 <CompassLogoSVG className="w-full h-auto" />
               </div>
+            ) : tenant.theme_key === 'elmourakh' ? (
+              <ElmourakhMonogramBadge className="w-10 h-10 shrink-0" />
             ) : (
               <div className="w-10 h-10 rounded-xl bg-brand-primary text-white flex items-center justify-center shrink-0 shadow-md shadow-brand-primary/20">
                 <GraduationCap className="w-5 h-5" />
@@ -195,6 +198,9 @@ export const StudentLayout: React.FC = () => {
                     <div className="w-9 h-9 shrink-0 flex items-center justify-center">
                       <CompassLogoSVG className="w-full h-auto" />
                     </div>
+                  )}
+                  {tenant.theme_key === 'elmourakh' && !tenant.logo_url && (
+                    <ElmourakhMonogramBadge className="w-9 h-9 shrink-0" />
                   )}
                   <span className="font-extrabold tracking-tight text-base text-zinc-900 dark:text-white truncate">
                     {tenant.brand_name}

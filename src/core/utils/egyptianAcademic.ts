@@ -5,11 +5,32 @@ import type {
   StudyMode,
 } from '@/core/types/database';
 
-export const GRADE_LEVEL_OPTIONS: { value: GradeLevel; label: string; shortLabel: string }[] = [
+export const ALL_GRADE_LEVEL_OPTIONS: { value: GradeLevel; label: string; shortLabel: string }[] = [
+  { value: '1prep', label: 'الصف الأول الإعدادي', shortLabel: '1ع' },
+  { value: '2prep', label: 'الصف الثاني الإعدادي', shortLabel: '2ع' },
+  { value: '3prep', label: 'الصف الثالث الإعدادي', shortLabel: '3ع' },
   { value: '1sec', label: 'الصف الأول الثانوي', shortLabel: '1ث' },
   { value: '2sec', label: 'الصف الثاني الثانوي', shortLabel: '2ث' },
   { value: '3sec', label: 'الصف الثالث الثانوي', shortLabel: '3ث' },
 ];
+
+export const DEFAULT_GRADE_LEVELS: GradeLevel[] = ['1sec', '2sec', '3sec'];
+
+export const GRADE_LEVEL_OPTIONS: { value: GradeLevel; label: string; shortLabel: string }[] =
+  ALL_GRADE_LEVEL_OPTIONS.filter((opt) => DEFAULT_GRADE_LEVELS.includes(opt.value));
+
+export function getTenantGradeOptions(
+  gradeLevels?: GradeLevel[] | null
+): { value: GradeLevel; label: string; shortLabel: string }[] {
+  const allowed =
+    Array.isArray(gradeLevels) && gradeLevels.length > 0 ? gradeLevels : DEFAULT_GRADE_LEVELS;
+  const filtered = ALL_GRADE_LEVEL_OPTIONS.filter((opt) => allowed.includes(opt.value));
+  return filtered.length > 0 ? filtered : GRADE_LEVEL_OPTIONS;
+}
+
+export function gradeSupportsTracks(grade: GradeLevel | null | undefined): boolean {
+  return grade === '2sec' || grade === '3sec';
+}
 
 export const EDUCATION_TYPE_OPTIONS: { value: EducationType; label: string }[] = [
   { value: 'arabic', label: 'عربي' },
@@ -80,7 +101,7 @@ export function isValidThreePartName(fullName: string): boolean {
 
 export function getGradeLabel(grade: GradeLevel | null | undefined, short = false): string {
   if (!grade) return 'غير محدد';
-  const match = GRADE_LEVEL_OPTIONS.find((item) => item.value === grade);
+  const match = ALL_GRADE_LEVEL_OPTIONS.find((item) => item.value === grade);
   if (!match) return grade;
   return short ? match.shortLabel : match.label;
 }

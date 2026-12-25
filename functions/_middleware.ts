@@ -295,8 +295,10 @@ export async function onRequest(context: CfEventContext): Promise<Response> {
       ? tenant.logo_url.trim()
       : null;
 
-  if (customLogoHref || payload.themeKey === 'shazly') {
-    const safeLogoHref = customLogoHref || '/favicon-compass.svg';
+  if (customLogoHref || payload.themeKey === 'shazly' || payload.themeKey === 'elmourakh') {
+    const safeLogoHref =
+      customLogoHref ||
+      (payload.themeKey === 'elmourakh' ? '/favicon-elmourakh.svg?v=1' : '/favicon-compass.svg');
     rewriter = rewriter.on('link#app-favicon', {
       element(el) {
         el.setAttribute('href', safeLogoHref);

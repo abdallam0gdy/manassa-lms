@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   full_name text NOT NULL,
   phone text NOT NULL,
   parent_phone text,
-  grade_level text CHECK (grade_level IS NULL OR grade_level IN ('1sec', '2sec', '3sec')),
+  grade_level text CHECK (grade_level IS NULL OR grade_level IN ('1prep', '2prep', '3prep', '1sec', '2sec', '3sec')),
   education_type text CHECK (education_type IS NULL OR education_type IN ('arabic', 'languages')),
   academic_track text,
   study_mode text CHECK (study_mode IS NULL OR study_mode IN ('online', 'center')),
@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS public.courses (
   title text NOT NULL,
   description text,
   thumbnail_url text,
-  grade_level text NOT NULL CHECK (grade_level IN ('1sec', '2sec', '3sec')),
+  grade_level text NOT NULL CHECK (grade_level IN ('1prep', '2prep', '3prep', '1sec', '2sec', '3sec')),
   education_type text CHECK (education_type IS NULL OR education_type IN ('arabic', 'languages')),
   academic_track text,
   price numeric(10, 2) NOT NULL DEFAULT 0 CHECK (price >= 0),
@@ -1530,7 +1530,7 @@ BEGIN
     END IF;
 
     v_clean_grade := COALESCE(NULLIF(trim(p_grade_level), ''), v_existing.grade_level);
-    IF v_clean_grade IS NOT NULL AND v_clean_grade NOT IN ('1sec', '2sec', '3sec') THEN
+    IF v_clean_grade IS NOT NULL AND v_clean_grade NOT IN ('1prep', '2prep', '3prep', '1sec', '2sec', '3sec') THEN
       RETURN jsonb_build_object('success', false, 'code', 'INVALID_GRADE', 'message', 'الصف الدراسي غير صالح');
     END IF;
 
@@ -1544,7 +1544,7 @@ BEGIN
       RETURN jsonb_build_object('success', false, 'code', 'INVALID_STUDY_MODE', 'message', 'نظام الدراسة غير صالح');
     END IF;
 
-    IF v_clean_grade = '1sec' THEN
+    IF v_clean_grade IS NOT NULL AND v_clean_grade NOT IN ('2sec', '3sec') THEN
       v_clean_track := NULL;
     ELSE
       v_clean_track := NULLIF(trim(COALESCE(p_academic_track, '')), '');

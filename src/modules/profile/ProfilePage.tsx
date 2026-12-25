@@ -26,8 +26,9 @@ import {
   EDUCATION_TYPE_OPTIONS,
   formatArabicDate,
   getGradeLabel,
+  getTenantGradeOptions,
   getTrackLabel,
-  GRADE_LEVEL_OPTIONS,
+  gradeSupportsTracks,
   isValidEgyptianPhone,
   isValidThreePartName,
   normalizeEgyptianPhone,
@@ -365,7 +366,7 @@ export const ProfilePage: React.FC = () => {
                       onChange={(e) => handleGradeChange(e.target.value as GradeLevel)}
                       className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
                     >
-                      {GRADE_LEVEL_OPTIONS.map((g) => (
+                      {getTenantGradeOptions(tenant.settings.grade_levels).map((g) => (
                         <option key={g.value} value={g.value}>
                           {g.label}
                         </option>
@@ -373,7 +374,7 @@ export const ProfilePage: React.FC = () => {
                     </select>
                   </div>
 
-                  {gradeLevel !== '1sec' && availableTracks.length > 0 && (
+                  {gradeSupportsTracks(gradeLevel) && availableTracks.length > 0 && (
                     <div>
                       <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                         الشعبة / المسار الدراسي

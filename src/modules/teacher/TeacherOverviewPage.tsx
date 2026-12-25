@@ -22,7 +22,11 @@ import { supabase } from '@/core/supabase';
 import { useTenant } from '@/core/tenant/TenantProvider';
 import { useAuth } from '@/core/security/AuthProvider';
 import type { AssessmentSubmission, GradeLevel, Profile } from '@/core/types/database';
-import { formatArabicDate, getGradeLabel } from '@/core/utils/egyptianAcademic';
+import {
+  formatArabicDate,
+  getGradeLabel,
+  getTenantGradeOptions,
+} from '@/core/utils/egyptianAcademic';
 import { SkeletonBlock, StatsSkeletonGrid } from '@/core/components/Skeleton';
 import { SubmissionReviewModal } from '@/modules/assessments/SubmissionReviewModal';
 
@@ -125,6 +129,9 @@ export const TeacherOverviewPage: React.FC = () => {
         grade_level: GradeLevel | null;
       }>;
       const gradeBreakdown: Record<GradeLevel, number> = {
+        '1prep': 0,
+        '2prep': 0,
+        '3prep': 0,
         '1sec': 0,
         '2sec': 0,
         '3sec': 0,
@@ -505,27 +512,31 @@ export const TeacherOverviewPage: React.FC = () => {
             </h2>
 
             <div className="space-y-3.5">
-              {(['3sec', '2sec', '1sec'] as GradeLevel[]).map((g) => {
-                const count = stats.gradeBreakdown[g] || 0;
-                const pct =
-                  stats.totalStudents > 0 ? Math.round((count / stats.totalStudents) * 100) : 0;
-                return (
-                  <div key={g} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs font-bold tabular-nums">
-                      <span className="text-zinc-800 dark:text-zinc-200">{getGradeLabel(g)}</span>
-                      <span className="text-zinc-500 dark:text-zinc-400">
-                        {count} طالب ({pct}%)
-                      </span>
+              {getTenantGradeOptions(tenant.settings.grade_levels)
+                .slice()
+                .reverse()
+                .map((opt) => {
+                  const g = opt.value;
+                  const count = stats.gradeBreakdown[g] || 0;
+                  const pct =
+                    stats.totalStudents > 0 ? Math.round((count / stats.totalStudents) * 100) : 0;
+                  return (
+                    <div key={g} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs font-bold tabular-nums">
+                        <span className="text-zinc-800 dark:text-zinc-200">{getGradeLabel(g)}</span>
+                        <span className="text-zinc-500 dark:text-zinc-400">
+                          {count} طالب ({pct}%)
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-zinc-100 dark:bg-white/[0.06] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-brand-primary transition-all duration-500"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="w-full h-2 rounded-full bg-zinc-100 dark:bg-white/[0.06] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-brand-primary transition-all duration-500"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
             </div>
           </div>
 

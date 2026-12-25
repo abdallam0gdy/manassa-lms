@@ -25,6 +25,7 @@ import {
   verifyTurnstileTokenOnEdge,
 } from '@/core/components/TurnstileWidget';
 import { CompassLogoSVG } from '@/themes/shazly/components/CompassLogoSVG';
+import { ElmourakhMonogramBadge } from '@/themes/elmourakh/components/ElmourakhSignatureLogo';
 
 export const LoginPage: React.FC = () => {
   const { tenant } = useTenant();
@@ -141,6 +142,8 @@ export const LoginPage: React.FC = () => {
                   <div className="w-14 h-14 shrink-0 flex items-center justify-center">
                     <CompassLogoSVG className="w-full h-auto" inkColor="#F5F2EB" />
                   </div>
+                ) : tenant.theme_key === 'elmourakh' ? (
+                  <ElmourakhMonogramBadge className="w-12 h-12 shrink-0" />
                 ) : (
                   <div className="w-11 h-11 rounded-xl bg-brand-primary text-white flex items-center justify-center shadow-lg shadow-brand-primary/30">
                     <GraduationCap className="w-6 h-6" />
@@ -194,6 +197,8 @@ export const LoginPage: React.FC = () => {
                   <div className="w-14 h-14">
                     <CompassLogoSVG className="w-full h-auto" />
                   </div>
+                ) : tenant.theme_key === 'elmourakh' && !tenant.logo_url ? (
+                  <ElmourakhMonogramBadge className="w-12 h-12" />
                 ) : (
                   <div className="w-12 h-12 rounded-2xl bg-brand-primary/10 text-brand-primary ring-1 ring-inset ring-brand-primary/20 flex items-center justify-center">
                     <LogIn className="w-6 h-6" />

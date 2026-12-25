@@ -34,17 +34,25 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
       ? document.documentElement.getAttribute('data-theme-skin') || ''
       : '');
   const isShazly = activeSkin === 'shazly';
+  const isElmourakh = activeSkin === 'elmourakh';
 
   // On the main landing page `/` before the GSAP intro overlay plays, render a seamless
-  // quiet backdrop matching CompassIntroOverlay so two compass animations never play back-to-back.
-  const isAwaitingMainIntro =
+  // quiet backdrop matching the theme intro so two animations never play back-to-back.
+  const isAwaitingShazlyIntro =
     isShazly &&
     fullScreen &&
     typeof window !== 'undefined' &&
     window.location.pathname === '/' &&
     !(window as Window & { __shazlyIntroPlayed?: boolean }).__shazlyIntroPlayed;
 
-  if (isAwaitingMainIntro) {
+  const isAwaitingElmourakhIntro =
+    isElmourakh &&
+    fullScreen &&
+    typeof window !== 'undefined' &&
+    window.location.pathname === '/' &&
+    !(window as Window & { __elmourakhIntroPlayed?: boolean }).__elmourakhIntroPlayed;
+
+  if (isAwaitingShazlyIntro) {
     return (
       <div
         className="relative overflow-hidden min-h-screen flex items-center justify-center bg-[#FAF8F4] dark:bg-[#0B0B0D]"
@@ -77,6 +85,127 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
             strokeDasharray="4 8"
           />
         </svg>
+      </div>
+    );
+  }
+
+  if (isAwaitingElmourakhIntro) {
+    return (
+      <div
+        className="relative overflow-hidden min-h-screen flex items-center justify-center bg-[#FAF6F0] dark:bg-[#0C0A09]"
+        aria-label="جاري تحميل منصة المؤرخ"
+      >
+        <svg
+          className="w-[min(90vw,640px)] h-[min(90vw,640px)] pointer-events-none opacity-[0.08]"
+          viewBox="0 0 500 500"
+          fill="none"
+          aria-hidden="true"
+        >
+          <circle cx="250" cy="250" r="232" stroke="#F59E0B" strokeWidth="1" strokeDasharray="3 8" />
+          <circle cx="250" cy="250" r="172" stroke="#F59E0B" strokeWidth="0.8" />
+          <line
+            x1="250"
+            y1="12"
+            x2="250"
+            y2="488"
+            stroke="#F59E0B"
+            strokeWidth="0.7"
+            strokeDasharray="4 8"
+          />
+          <line
+            x1="12"
+            y1="250"
+            x2="488"
+            y2="250"
+            stroke="#F59E0B"
+            strokeWidth="0.7"
+            strokeDasharray="4 8"
+          />
+        </svg>
+      </div>
+    );
+  }
+
+  if (isElmourakh) {
+    return (
+      <div
+        className={`relative overflow-hidden flex flex-col items-center justify-center gap-6 px-4 select-none ${
+          fullScreen ? 'min-h-screen bg-[#FAF6F0] dark:bg-[#0C0A09]' : 'py-16'
+        }`}
+      >
+        <div
+          className="pointer-events-none absolute w-80 h-80 rounded-full bg-[#F59E0B]/15 blur-3xl elmourakh-loader-pulse"
+          aria-hidden="true"
+        />
+
+        <div
+          dir="ltr"
+          className="relative z-10 flex flex-col items-center"
+          role="status"
+          aria-label="MOHAMED SAID — Loading"
+        >
+          <div className="relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center">
+            <svg
+              className="absolute inset-0 w-full h-full elmourakh-loader-ring"
+              viewBox="0 0 120 120"
+              fill="none"
+            >
+              <circle
+                cx="60"
+                cy="60"
+                r="54"
+                stroke="#F59E0B"
+                strokeOpacity="0.25"
+                strokeWidth="1.5"
+                strokeDasharray="4 6"
+              />
+              <circle
+                cx="60"
+                cy="60"
+                r="46"
+                stroke="#F7B733"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeDasharray="75 220"
+              />
+            </svg>
+
+            <div className="relative flex flex-col items-center justify-center">
+              <span
+                className="text-2xl sm:text-3xl font-bold leading-none text-[#1A1410] dark:text-[#FFF8EE]"
+                style={{ fontFamily: "'Aref Ruqaa', serif" }}
+              >
+                المؤرخ
+              </span>
+              <span
+                className="text-[11px] font-bold tracking-[0.18em] text-[#D97706] dark:text-[#F7B733] mt-1"
+                style={{ fontFamily: "'Sedgwick Ave', cursive" }}
+              >
+                MOHAMED SAID
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-2 flex items-center gap-1.5">
+            <span className="inline-block w-2.5 h-3.5 rounded-[2px] -skew-x-[20deg] bg-gradient-to-br from-[#FFE082] via-[#F59E0B] to-[#E6681A]" />
+            <span className="inline-block w-2.5 h-3.5 rounded-[2px] -skew-x-[20deg] bg-gradient-to-br from-[#FFE082] via-[#F59E0B] to-[#E6681A]" />
+          </div>
+        </div>
+
+        <div className="relative z-10 text-center space-y-1.5">
+          <p className="text-xs sm:text-sm font-bold text-[#5C4E42] dark:text-[#B9AA9A] tracking-tight">
+            {message === 'جاري تحميل بيانات المنصة...'
+              ? 'جاري تجهيز سجل المنصة التعليمية...'
+              : message}
+          </p>
+          <div
+            dir="ltr"
+            className="inline-flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.22em] text-[#D97706] dark:text-[#F7B733]/85 uppercase"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] animate-pulse" />
+            <span>CHRONICLE · LOADING</span>
+          </div>
+        </div>
       </div>
     );
   }

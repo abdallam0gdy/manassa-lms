@@ -33,6 +33,10 @@ function normalizeTenantRecord(raw: Record<string, unknown>): Tenant {
         ? rawSettings.default_max_exam_attempts
         : 1,
     is_multi_teacher: Boolean(rawSettings.is_multi_teacher),
+    grade_levels:
+      Array.isArray(rawSettings.grade_levels) && rawSettings.grade_levels.length > 0
+        ? (rawSettings.grade_levels as TenantSettings['grade_levels'])
+        : undefined,
     academic_tracks: Array.isArray(rawSettings.academic_tracks)
       ? rawSettings.academic_tracks
       : DEFAULT_ACADEMIC_TRACKS,
@@ -73,6 +77,8 @@ function applyTenantFavicon(tenant: Tenant): void {
     ? tenant.logo_url.trim()
     : tenant.theme_key === 'shazly'
     ? '/favicon-compass.svg?v=2'
+    : tenant.theme_key === 'elmourakh'
+    ? '/favicon-elmourakh.svg?v=1'
     : '/favicon.svg?v=2';
 
   let link = document.querySelector<HTMLLinkElement>('link#app-favicon, link[rel="icon"]');
@@ -337,7 +343,7 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     root.setAttribute('data-theme-skin', themeKey);
     applyTenantFavicon(tenant);
 
-    if (themeKey === 'shazly') {
+    if (themeKey === 'shazly' || themeKey === 'elmourakh') {
       applyDefaultModeIfUnset('dark');
     }
 

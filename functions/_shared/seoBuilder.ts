@@ -5,6 +5,9 @@ import type {
 } from './edgeTenant';
 
 const GRADE_LABELS: Record<string, string> = {
+  '1prep': 'الصف الأول الإعدادي',
+  '2prep': 'الصف الثاني الإعدادي',
+  '3prep': 'الصف الثالث الإعدادي',
   '1sec': 'الصف الأول الثانوي',
   '2sec': 'الصف الثاني الثانوي',
   '3sec': 'الصف الثالث الثانوي',
@@ -91,6 +94,8 @@ export function resolveOgImage(
   }
   return tenant.theme_key === 'shazly'
     ? `${origin}/og-shazly.png`
+    : tenant.theme_key === 'elmourakh'
+    ? `${origin}/og-elmourakh.jpg`
     : `${origin}/favicon.svg`;
 }
 
@@ -687,6 +692,10 @@ export function renderHeadInjectionHtml(payload: PageSeoPayload, origin?: string
       `<link rel="shortcut icon" href="${escapeHtml(`${effectiveOrigin}/favicon-compass.ico`)}" />`,
       `<link rel="apple-touch-icon" sizes="180x180" href="${escapeHtml(`${effectiveOrigin}/apple-touch-icon-shazly.png`)}" />`
     );
+  } else if (payload.themeKey === 'elmourakh') {
+    parts.push(
+      `<link rel="icon" type="image/svg+xml" href="${escapeHtml(`${effectiveOrigin}/favicon-elmourakh.svg?v=1`)}" />`
+    );
   } else {
     parts.push(
       `<link rel="icon" type="image/png" sizes="192x192" href="${escapeHtml(`${effectiveOrigin}/favicon-default-192.png`)}" />`,
@@ -722,6 +731,13 @@ export function renderHeadInjectionHtml(payload: PageSeoPayload, origin?: string
     ...(payload.ogImage.endsWith('/og-shazly.png')
       ? [
           `<meta property="og:image:type" content="image/png" />`,
+          `<meta property="og:image:width" content="1200" />`,
+          `<meta property="og:image:height" content="630" />`,
+          `<meta property="og:image:alt" content="${escapeHtml(socialTitle)}" />`,
+        ]
+      : payload.ogImage.endsWith('/og-elmourakh.jpg')
+      ? [
+          `<meta property="og:image:type" content="image/jpeg" />`,
           `<meta property="og:image:width" content="1200" />`,
           `<meta property="og:image:height" content="630" />`,
           `<meta property="og:image:alt" content="${escapeHtml(socialTitle)}" />`,

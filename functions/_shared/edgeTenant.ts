@@ -51,6 +51,7 @@ export interface EdgeTenant {
     default_max_devices?: number;
     default_max_exam_attempts?: number;
     is_multi_teacher?: boolean;
+    grade_levels?: string[];
     academic_tracks?: EdgeAcademicTrack[];
     seo?: EdgeTenantSeoConfig;
   };

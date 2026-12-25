@@ -52,8 +52,9 @@ import {
   formatEgyptianCurrency,
   getEducationTypeLabel,
   getGradeLabel,
+  getTenantGradeOptions,
   getTrackLabel,
-  GRADE_LEVEL_OPTIONS,
+  gradeSupportsTracks,
 } from '@/core/utils/egyptianAcademic';
 import { describeUnlockRuleArabic, hasActiveUnlockRule } from '@/core/utils/unlockRuleText';
 import { extractCleanYouTubeId } from '@/modules/courses/components/SmartVideoPlayer';
@@ -2248,16 +2249,17 @@ export const TeacherCourseDetailPage: React.FC = () => {
                 </label>
                 <select
                   value={courseForm.grade_level}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const next = e.target.value as GradeLevel;
                     setCourseForm({
                       ...courseForm,
-                      grade_level: e.target.value as GradeLevel,
-                      academic_track: e.target.value === '1sec' ? '' : courseForm.academic_track,
-                    })
-                  }
+                      grade_level: next,
+                      academic_track: !gradeSupportsTracks(next) ? '' : courseForm.academic_track,
+                    });
+                  }}
                   className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 px-3 text-sm font-semibold"
                 >
-                  {GRADE_LEVEL_OPTIONS.map((g) => (
+                  {getTenantGradeOptions(tenant.settings.grade_levels).map((g) => (
                     <option key={g.value} value={g.value}>
                       {g.label}
                     </option>

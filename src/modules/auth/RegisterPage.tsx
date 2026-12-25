@@ -18,10 +18,12 @@ import { useAuth } from '@/core/security/AuthProvider';
 import { useTenant } from '@/core/tenant/TenantProvider';
 import { LazyThemeShell } from '@/core/tenant/ThemeRegistry';
 import { CompassLogoSVG } from '@/themes/shazly/components/CompassLogoSVG';
+import { ElmourakhMonogramBadge } from '@/themes/elmourakh/components/ElmourakhSignatureLogo';
 import type { EducationType, GradeLevel, StudyMode } from '@/core/types/database';
 import {
   EDUCATION_TYPE_OPTIONS,
-  GRADE_LEVEL_OPTIONS,
+  getTenantGradeOptions,
+  gradeSupportsTracks,
   isValidEgyptianPhone,
   isValidThreePartName,
   normalizeEgyptianPhone,
@@ -45,7 +47,18 @@ export const RegisterPage: React.FC = () => {
   const [parentPhone, setParentPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [gradeLevel, setGradeLevel] = useState<GradeLevel>('3sec');
+  const tenantGradeOptions = useMemo(
+    () => getTenantGradeOptions(tenant.settings.grade_levels),
+    [tenant.settings.grade_levels]
+  );
+
+  const defaultGrade: GradeLevel = useMemo(() => {
+    if (tenantGradeOptions.some((g) => g.value === '3sec')) return '3sec';
+    if (tenantGradeOptions.some((g) => g.value === '3prep')) return '3prep';
+    return tenantGradeOptions[tenantGradeOptions.length - 1]?.value || '3sec';
+  }, [tenantGradeOptions]);
+
+  const [gradeLevel, setGradeLevel] = useState<GradeLevel>(defaultGrade);
   const [educationType, setEducationType] = useState<EducationType>('arabic');
   const [studyMode, setStudyMode] = useState<StudyMode>('online');
   const [academicTrack, setAcademicTrack] = useState<string>('');
@@ -54,9 +67,16 @@ export const RegisterPage: React.FC = () => {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
 
-  // Dynamic Academic Tracks: Shown ONLY for 2sec and 3sec from active tenant tracks
+  // Sync gradeLevel if tenant switches or options change
+  useEffect(() => {
+    if (!tenantGradeOptions.some((g) => g.value === gradeLevel)) {
+      setGradeLevel(defaultGrade);
+    }
+  }, [tenantGradeOptions, gradeLevel, defaultGrade]);
+
+  // Dynamic Academic Tracks: Shown ONLY for grades that support tracks (2sec & 3sec)
   const availableTracks = useMemo(() => {
-    if (gradeLevel === '1sec') return [];
+    if (!gradeSupportsTracks(gradeLevel)) return [];
     return (tenant.settings.academic_tracks || []).filter(
       (track) =>
         track.active &&
@@ -67,7 +87,7 @@ export const RegisterPage: React.FC = () => {
 
   // Keep selected track consistent if tenant tracks or grade change dynamically
   useEffect(() => {
-    if (gradeLevel === '1sec') {
+    if (!gradeSupportsTracks(gradeLevel)) {
       if (academicTrack !== '') setAcademicTrack('');
       return;
     }
@@ -82,7 +102,7 @@ export const RegisterPage: React.FC = () => {
 
   const handleGradeChange = (nextGrade: GradeLevel) => {
     setGradeLevel(nextGrade);
-    if (nextGrade === '1sec') {
+    if (!gradeSupportsTracks(nextGrade)) {
       setAcademicTrack('');
     } else {
       const validForNext = (tenant.settings.academic_tracks || []).some(
@@ -125,7 +145,7 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
-    if (gradeLevel !== '1sec' && availableTracks.length > 0 && !academicTrack) {
+    if (gradeSupportsTracks(gradeLevel) && availableTracks.length > 0 && !academicTrack) {
       setErrorMsg('يرجى اختيار الشعبة الدراسية / المسار الأكاديمي');
       return;
     }
@@ -149,7 +169,7 @@ export const RegisterPage: React.FC = () => {
         gradeLevel,
         educationType,
         studyMode,
-        academicTrack: gradeLevel === '1sec' ? null : academicTrack || null,
+        academicTrack: gradeSupportsTracks(gradeLevel) ? academicTrack || null : null,
       });
 
       if (!result.success) {
@@ -197,6 +217,8 @@ export const RegisterPage: React.FC = () => {
                   <div className="w-14 h-14 shrink-0 flex items-center justify-center">
                     <CompassLogoSVG className="w-full h-auto" inkColor="#F5F2EB" />
                   </div>
+                ) : tenant.theme_key === 'elmourakh' ? (
+                  <ElmourakhMonogramBadge className="w-12 h-12 shrink-0" />
                 ) : (
                   <div className="w-11 h-11 rounded-xl bg-brand-primary text-white flex items-center justify-center shadow-lg shadow-brand-primary/30">
                     <GraduationCap className="w-6 h-6" />
@@ -249,6 +271,8 @@ export const RegisterPage: React.FC = () => {
                   <div className="w-14 h-14">
                     <CompassLogoSVG className="w-full h-auto" />
                   </div>
+                ) : tenant.theme_key === 'elmourakh' && !tenant.logo_url ? (
+                  <ElmourakhMonogramBadge className="w-12 h-12" />
                 ) : (
                   <div className="w-12 h-12 rounded-2xl bg-brand-primary/10 text-brand-primary ring-1 ring-inset ring-brand-primary/20 flex items-center justify-center">
                     <UserPlus className="w-6 h-6" />
@@ -335,8 +359,12 @@ export const RegisterPage: React.FC = () => {
                 <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-2">
                   الصف الدراسي *
                 </label>
-                <div className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/70 dark:border-white/[0.06]">
-                  {GRADE_LEVEL_OPTIONS.map((item) => {
+                <div
+                  className={`grid gap-2 p-1.5 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/70 dark:border-white/[0.06] ${
+                    tenantGradeOptions.length > 3 ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-3'
+                  }`}
+                >
+                  {tenantGradeOptions.map((item) => {
                     const active = gradeLevel === item.value;
                     return (
                       <button
@@ -357,8 +385,8 @@ export const RegisterPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Dynamic Academic Track (ONLY for 2sec & 3sec) */}
-              {gradeLevel !== '1sec' && availableTracks.length > 0 && (
+              {/* Dynamic Academic Track (ONLY for grades that support tracks) */}
+              {gradeSupportsTracks(gradeLevel) && availableTracks.length > 0 && (
                 <div>
                   <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
                     الشعبة الدراسية / مسار البكالوريا *

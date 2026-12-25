@@ -27,8 +27,9 @@ import {
   formatEgyptianCurrency,
   getEducationTypeLabel,
   getGradeLabel,
+  getTenantGradeOptions,
   getTrackLabel,
-  GRADE_LEVEL_OPTIONS,
+  gradeSupportsTracks,
 } from '@/core/utils/egyptianAcademic';
 import { CompressedImageUploader } from '@/core/components/CompressedImageUploader';
 import { PdfLeakInspectorModal } from '@/modules/teacher/components/PdfLeakInspectorModal';
@@ -168,15 +169,22 @@ export const TeacherCoursesPage: React.FC = () => {
   );
 
   const availableTracksForCourse = useMemo(() => {
-    if (courseForm.grade_level === '1sec') return [];
+    if (!gradeSupportsTracks(courseForm.grade_level)) return [];
     return (tenant.settings.academic_tracks || []).filter(
       (t) => t.active && Array.isArray(t.grades) && t.grades.includes(courseForm.grade_level)
     );
   }, [tenant.settings.academic_tracks, courseForm.grade_level]);
 
   const openNewCourseModal = () => {
+    const allowedGrades = getTenantGradeOptions(tenant.settings.grade_levels);
+    const defaultGrade: GradeLevel =
+      allowedGrades.find((g) => g.value === '3sec')?.value ||
+      allowedGrades.find((g) => g.value === '3prep')?.value ||
+      allowedGrades[0]?.value ||
+      '3sec';
     setCourseForm({
       ...INITIAL_COURSE_FORM,
+      grade_level: defaultGrade,
       order_index: courses.length + 1,
     });
     setCourseModalOpen(true);
@@ -214,8 +222,9 @@ export const TeacherCoursesPage: React.FC = () => {
         thumbnail_url: courseForm.thumbnail_url.trim() || null,
         grade_level: courseForm.grade_level,
         education_type: courseForm.education_type || null,
-        academic_track:
-          courseForm.grade_level === '1sec' ? null : courseForm.academic_track || null,
+        academic_track: !gradeSupportsTracks(courseForm.grade_level)
+          ? null
+          : courseForm.academic_track || null,
         price: Number(courseForm.price || 0),
         is_published: courseForm.is_published,
         order_index: Number(courseForm.order_index || 0),
@@ -447,7 +456,7 @@ export const TeacherCoursesPage: React.FC = () => {
               className="h-10 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3 text-xs sm:text-sm font-bold"
             >
               <option value="all">كل الصفوف</option>
-              {GRADE_LEVEL_OPTIONS.map((g) => (
+              {getTenantGradeOptions(tenant.settings.grade_levels).map((g) => (
                 <option key={g.value} value={g.value}>
                   {g.label}
                 </option>
@@ -732,16 +741,17 @@ export const TeacherCoursesPage: React.FC = () => {
               </label>
               <select
                 value={courseForm.grade_level}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const next = e.target.value as GradeLevel;
                   setCourseForm({
                     ...courseForm,
-                    grade_level: e.target.value as GradeLevel,
-                    academic_track: e.target.value === '1sec' ? '' : courseForm.academic_track,
-                  })
-                }
+                    grade_level: next,
+                    academic_track: !gradeSupportsTracks(next) ? '' : courseForm.academic_track,
+                  });
+                }}
                 className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 px-3 text-sm font-semibold"
               >
-                {GRADE_LEVEL_OPTIONS.map((g) => (
+                {getTenantGradeOptions(tenant.settings.grade_levels).map((g) => (
                   <option key={g.value} value={g.value}>
                     {g.label}
                   </option>

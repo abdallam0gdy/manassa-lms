@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1A1410" />
+      <stop offset="100%" stop-color="#0C0A09" />
+    </linearGradient>
+    <linearGradient id="ember" x1="10" y1="10" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE28A" />
+      <stop offset="48%" stop-color="#F59E0B" />
+      <stop offset="100%" stop-color="#E6681A" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bg)" stroke="url(#ember)" stroke-width="2.2" />
+  <circle cx="32" cy="32" r="23" stroke="#F59E0B" stroke-opacity="0.22" stroke-width="1" stroke-dasharray="3 4" />
+  <!-- Stylized M + S Monogram in White & Fire Amber -->
+  <path d="M13 43V21L22.5 34L32 21V43" stroke="#FFF8EE" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M50 24.5C48.2 22 44.5 21 41.2 21.8C37.6 22.6 36.2 25.4 37.6 28.1C39 30.8 45.8 31.3 48.2 33.8C50.6 36.3 49.4 40.8 45.4 42.3C41.8 43.6 37.8 42.6 35.8 40" stroke="url(#ember)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Signature Slanted Ember Accents -->
+  <rect x="23" y="48" width="7" height="4.5" rx="1.2" transform="skewX(-18) translate(16 0)" fill="url(#ember)" />
+  <rect x="32.5" y="48" width="7" height="4.5" rx="1.2" transform="skewX(-18) translate(16 0)" fill="url(#ember)" />
+</svg>
+

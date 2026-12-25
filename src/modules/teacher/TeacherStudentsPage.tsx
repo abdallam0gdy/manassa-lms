@@ -39,8 +39,9 @@ import {
   getEducationTypeLabel,
   getGradeLabel,
   getStudyModeLabel,
+  getTenantGradeOptions,
   getTrackLabel,
-  GRADE_LEVEL_OPTIONS,
+  gradeSupportsTracks,
   normalizeEgyptianPhone,
   STUDY_MODE_OPTIONS,
 } from '@/core/utils/egyptianAcademic';
@@ -570,12 +571,12 @@ export const TeacherStudentsPage: React.FC = () => {
           onChange={(e) => {
             const next = e.target.value as GradeLevel | 'all';
             setFilterGrade(next);
-            if (next === '1sec') setFilterTrack('all');
+            if (next !== 'all' && !gradeSupportsTracks(next)) setFilterTrack('all');
           }}
           className="h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
         >
           <option value="all">كل الصفوف</option>
-          {GRADE_LEVEL_OPTIONS.map((g) => (
+          {getTenantGradeOptions(tenant.settings.grade_levels).map((g) => (
             <option key={g.value} value={g.value}>
               {g.label}
             </option>

@@ -1,5 +1,5 @@
 export type UserRole = 'student' | 'teacher' | 'assistant' | 'super_admin';
-export type GradeLevel = '1sec' | '2sec' | '3sec';
+export type GradeLevel = '1prep' | '2prep' | '3prep' | '1sec' | '2sec' | '3sec';
 export type EducationType = 'arabic' | 'languages';
 export type StudyMode = 'online' | 'center';
 export type VideoProvider = 'youtube' | 'bunny';
@@ -74,6 +74,7 @@ export interface TenantSettings {
   default_max_devices: number;
   default_max_exam_attempts?: number;
   is_multi_teacher: boolean;
+  grade_levels?: GradeLevel[];
   academic_tracks: AcademicTrackItem[];
   seo?: TenantSeoConfig;
 }
