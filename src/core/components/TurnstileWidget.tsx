@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Loader2, RefreshCw } from 'lucide-react';
 import { useColorMode } from '@/core/hooks/useColorMode';
 
 declare global {
@@ -148,7 +148,8 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
   const onTokenRef = useRef(onToken);
-  const [needsInteraction, setNeedsInteraction] = useState(false);
+  const [scriptLoading, setScriptLoading] = useState(true);
+  const [verified, setVerified] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [manualRetry, setManualRetry] = useState(0);
 
@@ -161,37 +162,29 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
 
     let cancelled = false;
     setLoadError(null);
-    setNeedsInteraction(false);
+    setVerified(false);
+    setScriptLoading(true);
 
     loadTurnstileScript()
       .then(() => {
         if (cancelled || !containerRef.current || !window.turnstile) return;
+        setScriptLoading(false);
         containerRef.current.innerHTML = '';
         widgetIdRef.current = window.turnstile.render(containerRef.current, {
           sitekey: TURNSTILE_SITE_KEY,
           theme: mode,
           language: 'ar',
-          // Completely hidden (0px) when invisible/passing silently; only revealed if challenge requires user interaction
-          appearance: 'interaction-only',
+          appearance: 'always',
           callback: (token: string) => {
             if (!cancelled) {
-              setNeedsInteraction(false);
+              setVerified(true);
               setLoadError(null);
               onTokenRef.current(token);
             }
           },
-          'before-interactive-callback': () => {
-            if (!cancelled) {
-              setNeedsInteraction(true);
-            }
-          },
-          'after-interactive-callback': () => {
-            if (!cancelled) {
-              setNeedsInteraction(false);
-            }
-          },
           'expired-callback': () => {
             if (!cancelled) {
+              setVerified(false);
               onTokenRef.current(null);
               if (widgetIdRef.current && window.turnstile) {
                 try {
@@ -204,6 +197,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
           },
           'error-callback': () => {
             if (!cancelled) {
+              setVerified(false);
               onTokenRef.current(null);
               if (!isLocalViteDev()) {
                 setLoadError('تعذر إتمام التحقق، يرجى المحاولة مرة أخرى');
@@ -214,6 +208,8 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
       })
       .catch((err) => {
         if (!cancelled) {
+          setScriptLoading(false);
+          setVerified(false);
           onTokenRef.current(null);
           if (!isLocalViteDev()) {
             setLoadError(
@@ -238,6 +234,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
 
   useEffect(() => {
     if (!isTurnstileEnabled || resetTrigger === 0) return;
+    setVerified(false);
     onTokenRef.current(null);
     if (widgetIdRef.current && window.turnstile) {
       try {
@@ -250,18 +247,23 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
 
   if (!isTurnstileEnabled) return null;
 
-  const isVisible = needsInteraction || Boolean(loadError);
-
   return (
-    <div
-      aria-hidden={!isVisible}
-      className={
-        isVisible
-          ? 'flex flex-col items-center justify-center gap-2 pt-1'
-          : '!mt-0 h-0 overflow-hidden opacity-0 pointer-events-none'
-      }
-    >
-      <div ref={containerRef} className="flex items-center justify-center" />
+    <div className="min-h-[68px] flex flex-col items-center justify-center gap-2 pt-1">
+      {scriptLoading && !loadError && (
+        <div className="w-full max-w-[300px] h-[65px] rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/60 flex items-center justify-center gap-2 text-xs font-bold text-zinc-500 dark:text-zinc-400">
+          <Loader2 className="w-4 h-4 animate-spin text-brand-primary" />
+          <span>جاري التحقق الأمني...</span>
+        </div>
+      )}
+      <div
+        ref={containerRef}
+        className={`flex items-center justify-center ${scriptLoading ? 'hidden' : ''}`}
+      />
+      {!scriptLoading && !verified && !loadError && (
+        <p className="text-[11px] font-semibold text-zinc-400 dark:text-zinc-500">
+          جاري فحص المتصفح تلقائياً...
+        </p>
+      )}
       {loadError && (
         <div className="flex items-center justify-center gap-2 text-[11px] font-bold text-rose-600 dark:text-rose-400">
           <span>{loadError}</span>
