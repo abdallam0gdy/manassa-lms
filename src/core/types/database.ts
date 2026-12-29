@@ -127,6 +127,7 @@ export interface Profile {
   max_devices_override: number | null;
   max_attempts_override: number | null;
   active_session_id: string | null;
+  must_change_password?: boolean;
   is_banned: boolean;
   created_at: string;
 }

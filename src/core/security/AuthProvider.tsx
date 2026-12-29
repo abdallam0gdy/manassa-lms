@@ -32,6 +32,7 @@ import {
 } from '@/core/security/deviceId';
 import { useToast } from '@/core/components/ToastProvider';
 import { Modal } from '@/core/components/Modal';
+import { ForcePasswordChangeGate } from '@/core/security/ForcePasswordChangeGate';
 
 export const SESSION_DISPLACED_MESSAGE =
   'تم تسجيل الدخول من جهاز آخر، تم إنهاء جلستك الحالية';
@@ -61,12 +62,14 @@ interface AuthContextValue {
   profile: Profile | null;
   loading: boolean;
   isAuthenticated: boolean;
+  mustChangePassword: boolean;
   isStudent: boolean;
   isTeacher: boolean;
   isStaff: boolean;
   hasRole: (roles: UserRole[]) => boolean;
   signInWithPhone: (phone: string, password: string) => Promise<AuthResult>;
   registerStudent: (input: StudentRegistrationInput) => Promise<AuthResult>;
+  completeForcedPasswordChange: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
   signOut: (customAlertMessage?: string) => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -77,6 +80,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const { tenant } = useTenant();
   const toast = useToast();
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [mustChangePassword, setMustChangePassword] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [forcedLogoutNotice, setForcedLogoutNotice] = useState<string | null>(null);
   const loginInFlightRef = useRef<boolean>(false);
@@ -89,6 +93,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         const uid = targetUserId || profile?.id;
         setProfile(null);
+        setMustChangePassword(false);
         clearLocalActiveSessionId(uid);
         // CRITICAL: Always use { scope: 'local' } so kicking Device 1 NEVER revokes Device 2's active session!
         await supabase.auth.signOut({ scope: 'local' });
@@ -268,6 +273,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const refreshed = await fetchUserProfile(loadedProfile.id);
           if (mounted) {
             setProfile(refreshed);
+            setMustChangePassword(
+              Boolean(session.user.user_metadata?.must_change_password) ||
+                Boolean(refreshed?.must_change_password)
+            );
             setLoading(false);
           }
           return;
@@ -275,11 +284,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         if (mounted) {
           setProfile(loadedProfile);
+          setMustChangePassword(
+            Boolean(session.user.user_metadata?.must_change_password) ||
+              Boolean(loadedProfile.must_change_password)
+          );
           setLoading(false);
         }
       } catch {
         if (mounted) {
           setProfile(null);
+          setMustChangePassword(false);
           setLoading(false);
         }
       }
@@ -291,7 +305,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === 'SIGNED_OUT') {
-        if (mounted) setProfile(null);
+        if (mounted) {
+          setProfile(null);
+          setMustChangePassword(false);
+        }
+      } else if (event === 'USER_UPDATED' && session?.user) {
+        if (mounted) {
+          setMustChangePassword(Boolean(session.user.user_metadata?.must_change_password));
+        }
       } else if (event === 'TOKEN_REFRESHED' && session?.access_token) {
         void supabase.realtime.setAuth(session.access_token);
       }
@@ -487,6 +508,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         setProfile(loadedProfile);
+        setMustChangePassword(
+          Boolean(data.user.user_metadata?.must_change_password) ||
+            Boolean(loadedProfile.must_change_password)
+        );
         return {
           success: true,
           role: loadedProfile.role,
@@ -594,6 +619,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         setProfile(loadedProfile);
+        setMustChangePassword(
+          Boolean(data.user.user_metadata?.must_change_password) ||
+            Boolean(loadedProfile.must_change_password)
+        );
         return {
           success: true,
           role: loadedProfile.role,
@@ -605,10 +634,57 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [tenant.id, tenant.slug, verifyDeviceAndBindSession, fetchUserProfile]
   );
 
+  const completeForcedPasswordChange = useCallback(
+    async (newPassword: string): Promise<{ success: boolean; error?: string }> => {
+      if (newPassword.length < 6) {
+        return {
+          success: false,
+          error: 'كلمة المرور الجديدة يجب أن تتكون من 6 أحرف أو أرقام على الأقل',
+        };
+      }
+
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword,
+        data: {
+          must_change_password: false,
+          password_changed_at: new Date().toISOString(),
+        },
+      });
+
+      if (error) {
+        const lower = error.message.toLowerCase();
+        if (lower.includes('different from the old password') || lower.includes('same password')) {
+          return {
+            success: false,
+            error: 'كلمة المرور الجديدة يجب أن تكون مختلفة عن كلمة المرور المؤقتة',
+          };
+        }
+        return {
+          success: false,
+          error: error.message || 'تعذر تحديث كلمة المرور حالياً، حاول مرة أخرى',
+        };
+      }
+
+      // Best-effort sync to public.profiles.must_change_password if SQL migration is applied
+      try {
+        await supabase.rpc('clear_own_must_change_password');
+      } catch {
+        // Optional column/RPC; auth metadata already unlocked the user cleanly
+      }
+
+      setMustChangePassword(false);
+      setProfile((prev) => (prev ? { ...prev, must_change_password: false } : prev));
+      toast.success('تم تعيين كلمة المرور الجديدة بنجاح! مرحباً بك في المنصة');
+      return { success: true };
+    },
+    [toast]
+  );
+
   const signOut = useCallback(
     async (customAlertMessage?: string) => {
       const uid = profile?.id;
       setProfile(null);
+      setMustChangePassword(false);
       clearLocalActiveSessionId(uid);
       await supabase.auth.signOut({ scope: 'local' });
       if (customAlertMessage) {
@@ -639,18 +715,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         profile,
         loading,
         isAuthenticated: Boolean(profile),
+        mustChangePassword,
         isStudent,
         isTeacher,
         isStaff,
         hasRole,
         signInWithPhone,
         registerStudent,
+        completeForcedPasswordChange,
         signOut,
         refreshProfile,
       }}
     >
       <SessionRouteChangeGuard onRouteChanged={checkActiveSessionFallback} />
       {children}
+
+      {profile && profile.role === 'student' && mustChangePassword && (
+        <ForcePasswordChangeGate
+          studentName={profile.full_name}
+          studentPhone={profile.phone}
+          onSubmitNewPassword={completeForcedPasswordChange}
+          onSignOut={() => signOut()}
+        />
+      )}
 
       <Modal
         open={Boolean(forcedLogoutNotice)}

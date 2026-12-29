@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   max_devices_override integer CHECK (max_devices_override IS NULL OR max_devices_override >= 1),
   max_attempts_override integer CHECK (max_attempts_override IS NULL OR max_attempts_override >= 1),
   active_session_id uuid,
+  must_change_password boolean NOT NULL DEFAULT false,
   is_banned boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT profiles_tenant_phone_unique UNIQUE (tenant_id, phone),
@@ -4498,4 +4499,34 @@ $$;
 
 REVOKE ALL ON FUNCTION public.redeem_access_code(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.redeem_access_code(text) TO authenticated;
+
+-- ============================================================================
+-- Student Password Reset Flag (`profiles.must_change_password`)
+-- ============================================================================
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT false;
+
+CREATE OR REPLACE FUNCTION public.clear_own_must_change_password()
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+BEGIN
+  IF v_uid IS NULL THEN
+    RETURN jsonb_build_object('success', false, 'error', 'UNAUTHENTICATED');
+  END IF;
+
+  UPDATE public.profiles
+  SET must_change_password = false
+  WHERE id = v_uid;
+
+  RETURN jsonb_build_object('success', true);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.clear_own_must_change_password() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.clear_own_must_change_password() TO authenticated;
 

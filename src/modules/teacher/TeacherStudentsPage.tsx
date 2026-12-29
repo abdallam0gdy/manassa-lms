@@ -4,10 +4,13 @@ import {
   Award,
   Ban,
   BookOpen,
+  Check,
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Copy,
   Eye,
+  KeyRound,
   Loader2,
   MessageCircle,
   Plus,
@@ -60,10 +63,12 @@ interface StudentSubmissionItem extends AssessmentSubmission {
   } | null;
 }
 
-function formatWhatsAppEgyptUrl(rawPhone: string): string {
+function formatWhatsAppEgyptUrl(rawPhone: string, prefilledText?: string): string {
   const digits = normalizeEgyptianPhone(rawPhone).replace(/\D/g, '');
   const intl = digits.startsWith('0') ? `2${digits}` : digits;
-  return `https://wa.me/${intl}`;
+  const base = `https://wa.me/${intl}`;
+  if (!prefilledText) return base;
+  return `${base}?text=${encodeURIComponent(prefilledText)}`;
 }
 
 export const TeacherStudentsPage: React.FC = () => {
@@ -83,6 +88,17 @@ export const TeacherStudentsPage: React.FC = () => {
   const [attemptsOverrideInput, setAttemptsOverrideInput] = useState<string>('');
   const [reviewSubmissionId, setReviewSubmissionId] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState(false);
+
+  // Teacher Student Password Reset Modal State
+  const [resetTargetStudent, setResetTargetStudent] = useState<Profile | null>(null);
+  const [customTempPassword, setCustomTempPassword] = useState('');
+  const [resetSubmitting, setResetSubmitting] = useState(false);
+  const [resetResult, setResetResult] = useState<{
+    temporaryPassword: string;
+    studentName: string;
+    studentPhone: string;
+  } | null>(null);
+  const [copiedResetField, setCopiedResetField] = useState<'password' | 'message' | null>(null);
 
   const { data: students = [], isLoading } = useQuery<Profile[]>({
     queryKey: ['teacher-students', tenant.id],
@@ -280,6 +296,121 @@ export const TeacherStudentsPage: React.FC = () => {
       ]);
     } finally {
       setBusyAction(false);
+    }
+  };
+
+  const openResetPasswordModal = (student: Profile) => {
+    setResetTargetStudent(student);
+    setCustomTempPassword('');
+    setResetResult(null);
+    setCopiedResetField(null);
+  };
+
+  const closeResetPasswordModal = () => {
+    if (resetSubmitting) return;
+    setResetTargetStudent(null);
+    setCustomTempPassword('');
+    setResetResult(null);
+    setCopiedResetField(null);
+  };
+
+  const handleConfirmResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTargetStudent) return;
+
+    const trimmedCustom = customTempPassword.trim();
+    if (trimmedCustom && (trimmedCustom.length < 6 || trimmedCustom.length > 64)) {
+      toast.error('كلمة المرور المؤقتة يجب أن تكون بين 6 و 64 حرفاً أو رقماً');
+      return;
+    }
+
+    setResetSubmitting(true);
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (!session?.access_token) {
+        toast.error('انتهت جلسة تسجيل الدخول، يرجى تحديث الصفحة وإعادة الدخول');
+        return;
+      }
+
+      const response = await fetch('/api/auth/reset-student-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({
+          studentId: resetTargetStudent.id,
+          ...(trimmedCustom ? { temporaryPassword: trimmedCustom } : {}),
+        }),
+      });
+
+      const payload = (await response.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+        temporaryPassword?: string;
+        studentName?: string;
+        studentPhone?: string;
+      };
+
+      if (!response.ok || !payload.success || !payload.temporaryPassword) {
+        toast.error(
+          payload.error ||
+            'تعذر إعادة تعيين كلمة المرور حالياً (تأكد من ضبط SUPABASE_SERVICE_ROLE_KEY في Cloudflare)'
+        );
+        return;
+      }
+
+      setResetResult({
+        temporaryPassword: payload.temporaryPassword,
+        studentName: payload.studentName || resetTargetStudent.full_name,
+        studentPhone: payload.studentPhone || resetTargetStudent.phone,
+      });
+      toast.success('تم تعيين كلمة مرور مؤقتة للطالب بنجاح');
+      await queryClient.invalidateQueries({ queryKey: ['teacher-students', tenant.id] });
+    } catch {
+      toast.error('تعذر الاتصال بخدمة إعادة تعيين كلمة المرور، يرجى المحاولة مرة أخرى');
+    } finally {
+      setResetSubmitting(false);
+    }
+  };
+
+  const buildResetWhatsAppMessage = (info: {
+    temporaryPassword: string;
+    studentName: string;
+    studentPhone: string;
+  }): string => {
+    const platformUrl =
+      tenant.custom_domain?.trim()
+        ? `https://${tenant.custom_domain.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '')}`
+        : typeof window !== 'undefined'
+        ? window.location.origin
+        : `https://${tenant.slug}.pages.dev`;
+
+    return [
+      `أهلاً بك يا ${info.studentName} 👋`,
+      `تم إعادة تعيين كلمة المرور الخاصة بك على ${tenant.brand_name}.`,
+      '',
+      `📱 رقم الهاتف: ${info.studentPhone}`,
+      `🔑 كلمة المرور المؤقتة: ${info.temporaryPassword}`,
+      `🌐 رابط المنصة: ${platformUrl}/login`,
+      '',
+      'ملاحظة: بمجرد تسجيل الدخول بكلمة المرور المؤقتة، ستطلب منك المنصة اختيار كلمة مرور جديدة خاصة بك.',
+    ].join('\n');
+  };
+
+  const handleCopyResetText = async (field: 'password' | 'message', text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedResetField(field);
+      toast.success(
+        field === 'password' ? 'تم نسخ كلمة المرور المؤقتة' : 'تم نسخ الرسالة الكاملة بنجاح'
+      );
+      window.setTimeout(() => setCopiedResetField(null), 1800);
+    } catch {
+      toast.error('تعذر النسخ إلى الحافظة');
     }
   };
 
@@ -719,6 +850,16 @@ export const TeacherStudentsPage: React.FC = () => {
                     )}
                   </div>
 
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openResetPasswordModal(st)}
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500 hover:text-white transition-colors shrink-0"
+                    title="إعادة تعيين كلمة المرور"
+                    aria-label="إعادة تعيين كلمة المرور"
+                  >
+                    <KeyRound className="w-4 h-4" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => openStudentDetails(st)}
@@ -727,6 +868,7 @@ export const TeacherStudentsPage: React.FC = () => {
                     <Settings2 className="w-3.5 h-3.5" />
                     <span>الأجهزة والامتحانات</span>
                   </button>
+                </div>
                 </div>
               </div>
             ))}
@@ -808,26 +950,44 @@ export const TeacherStudentsPage: React.FC = () => {
                       </td>
 
                       <td className="px-5 py-4">
-                        {st.is_banned ? (
-                          <span className="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-400 ring-1 ring-inset ring-rose-500/20 text-xs font-extrabold">
-                            محظور
-                          </span>
-                        ) : (
-                          <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-xs font-extrabold">
-                            نشط
-                          </span>
-                        )}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {st.is_banned ? (
+                            <span className="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-700 dark:text-rose-400 ring-1 ring-inset ring-rose-500/20 text-xs font-extrabold">
+                              محظور
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 ring-1 ring-inset ring-emerald-500/20 text-xs font-extrabold">
+                              نشط
+                            </span>
+                          )}
+                          {st.must_change_password && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-500/25 text-[10px] font-extrabold">
+                              كلمة مرور مؤقتة
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       <td className="px-5 py-4">
-                        <button
-                          type="button"
-                          onClick={() => openStudentDetails(st)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-primary/[0.08] hover:bg-brand-primary text-brand-primary hover:text-white ring-1 ring-inset ring-brand-primary/20 text-xs font-extrabold transition-colors"
-                        >
-                          <Settings2 className="w-3.5 h-3.5" />
-                          <span>الأجهزة والامتحانات</span>
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openStudentDetails(st)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-brand-primary/[0.08] hover:bg-brand-primary text-brand-primary hover:text-white ring-1 ring-inset ring-brand-primary/20 text-xs font-extrabold transition-colors"
+                          >
+                            <Settings2 className="w-3.5 h-3.5" />
+                            <span>الأجهزة والامتحانات</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openResetPasswordModal(st)}
+                            className="p-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500 hover:text-white transition-colors"
+                            title="إعادة تعيين كلمة مرور الطالب"
+                            aria-label="إعادة تعيين كلمة مرور الطالب"
+                          >
+                            <KeyRound className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -879,28 +1039,40 @@ export const TeacherStudentsPage: React.FC = () => {
                 )}
               </div>
 
-              <button
-                type="button"
-                disabled={busyAction}
-                onClick={() => void handleToggleBan(activeStudent)}
-                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-extrabold transition-colors disabled:opacity-60 ${
-                  activeStudent.is_banned
-                    ? 'bg-emerald-600 text-white hover:bg-emerald-500'
-                    : 'bg-rose-600 text-white hover:bg-rose-500'
-                }`}
-              >
-                {activeStudent.is_banned ? (
-                  <>
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>إلغاء الحظر وتفعيل الحساب</span>
-                  </>
-                ) : (
-                  <>
-                    <Ban className="w-4 h-4" />
-                    <span>حظر الطالب وإنهاء جلسته</span>
-                  </>
-                )}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={busyAction}
+                  onClick={() => openResetPasswordModal(activeStudent)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-amber-500/15 hover:bg-amber-500 text-amber-800 dark:text-amber-200 hover:text-white border border-amber-500/30 text-xs font-extrabold transition-colors disabled:opacity-60"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  <span>إعادة تعيين كلمة المرور</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyAction}
+                  onClick={() => void handleToggleBan(activeStudent)}
+                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-extrabold transition-colors disabled:opacity-60 ${
+                    activeStudent.is_banned
+                      ? 'bg-emerald-600 text-white hover:bg-emerald-500'
+                      : 'bg-rose-600 text-white hover:bg-rose-500'
+                  }`}
+                >
+                  {activeStudent.is_banned ? (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>إلغاء الحظر وتفعيل الحساب</span>
+                    </>
+                  ) : (
+                    <>
+                      <Ban className="w-4 h-4" />
+                      <span>حظر الطالب وإنهاء جلسته</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             {/* Section 1: Registered Devices & Max Devices Override */}
@@ -1327,6 +1499,165 @@ export const TeacherStudentsPage: React.FC = () => {
         submissionId={reviewSubmissionId}
         onClose={() => setReviewSubmissionId(null)}
       />
+
+      {/* Teacher Reset Student Password Modal */}
+      <Modal
+        open={Boolean(resetTargetStudent)}
+        onClose={closeResetPasswordModal}
+        title="إعادة تعيين كلمة مرور الطالب"
+        subtitle={
+          resetTargetStudent
+            ? `${resetTargetStudent.full_name} • ${resetTargetStudent.phone}`
+            : undefined
+        }
+        maxWidthClass="max-w-md"
+      >
+        {resetTargetStudent &&
+          (resetResult ? (
+            <div className="space-y-4">
+              <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/25 p-4 text-center space-y-2">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-6 h-6" />
+                </div>
+                <p className="text-sm font-black text-emerald-800 dark:text-emerald-300">
+                  تم إنشاء كلمة المرور المؤقتة بنجاح!
+                </p>
+                <p className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+                  أرسلها للطالب الآن — وعند دخوله بها ستطلب منه المنصة تلقائياً تعيين كلمة مرور جديدة خاصة به.
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900/80 border border-zinc-200/80 dark:border-white/10 p-4 text-center space-y-2">
+                <p className="text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
+                  كلمة المرور المؤقتة
+                </p>
+                <p
+                  dir="ltr"
+                  className="font-mono text-2xl font-black tracking-[0.2em] text-zinc-950 dark:text-zinc-50 select-all"
+                >
+                  {resetResult.temporaryPassword}
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleCopyResetText('password', resetResult.temporaryPassword)
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full border border-zinc-200 dark:border-white/15 bg-white dark:bg-[#141418] text-xs font-extrabold text-zinc-800 dark:text-zinc-100 hover:border-brand-primary transition-colors"
+                >
+                  {copiedResetField === 'password' ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>تم النسخ</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-brand-primary" />
+                      <span>نسخ كلمة المرور</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <a
+                  href={formatWhatsAppEgyptUrl(
+                    resetResult.studentPhone,
+                    buildResetWhatsAppMessage(resetResult)
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>إرسال للطالب عبر واتساب الآن</span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleCopyResetText('message', buildResetWhatsAppMessage(resetResult))
+                  }
+                  className="w-full h-10 rounded-xl border border-zinc-200 dark:border-white/10 text-zinc-700 dark:text-zinc-200 text-xs font-extrabold inline-flex items-center justify-center gap-2 hover:border-brand-primary/50 transition-colors"
+                >
+                  {copiedResetField === 'message' ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>تم نسخ الرسالة الكاملة</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>نسخ الرسالة الكاملة (لتليجرام أو ماسنجر)</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <div className="pt-2 border-t border-zinc-100 dark:border-white/[0.06] flex justify-end">
+                <button
+                  type="button"
+                  onClick={closeResetPasswordModal}
+                  className="px-5 h-9 rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs font-extrabold"
+                >
+                  إغلاق
+                </button>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleConfirmResetPassword} className="space-y-4">
+              <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3.5 text-xs font-semibold text-amber-800 dark:text-amber-300 leading-relaxed space-y-1">
+                <p className="font-extrabold">كيف تعمل إعادة التعيين الآمنة؟</p>
+                <p>
+                  1. سيتم تعيين كلمة مرور مؤقتة لحساب الطالب وإنهاء أي جلسة قديمة مفتوحة فوراً.
+                </p>
+                <p>
+                  2. بمجرد دخول الطالب بهذه الكلمة المؤقتة، ستُغلق المنصة شاشة الدخول وتُلزمه بكتابة كلمة مرور جديدة خاصة به.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold text-zinc-700 dark:text-zinc-300 mb-1.5">
+                  كلمة مرور مؤقتة مخصصة (اختياري — اتركه فارغاً للتوليد التلقائي)
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={customTempPassword}
+                  onChange={(e) => setCustomTempPassword(e.target.value)}
+                  placeholder="توليد تلقائي آمن مثل: K7M9P4R2"
+                  maxLength={64}
+                  className="w-full h-11 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-50 px-3.5 text-left font-mono text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+                />
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
+                  إذا تركت الحقل فارغاً سيتم توليد كلمة مرور مؤقتة واضحة من 8 أحرف وأرقام يسهل كتابتها على الموبايل.
+                </p>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-zinc-100 dark:border-white/[0.06]">
+                <button
+                  type="button"
+                  onClick={closeResetPasswordModal}
+                  disabled={resetSubmitting}
+                  className="px-4 h-10 rounded-full border border-zinc-200 dark:border-white/10 text-xs font-bold"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  disabled={resetSubmitting}
+                  className="inline-flex items-center gap-2 px-5 h-10 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-extrabold shadow-md shadow-brand-primary/20 disabled:opacity-60"
+                >
+                  {resetSubmitting ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <KeyRound className="w-4 h-4" />
+                  )}
+                  <span>{resetSubmitting ? 'جاري التعيين...' : 'إنشاء كلمة مرور مؤقتة'}</span>
+                </button>
+              </div>
+            </form>
+          ))}
+      </Modal>
     </div>
   );
 };

@@ -59,6 +59,8 @@ export interface CfEnv {
   R2_PUBLIC_BASE_URL?: string;
   // Optional Cloudflare Turnstile Anti-Bot Secret (100% Free from Cloudflare Dashboard)
   TURNSTILE_SECRET_KEY?: string;
+  // Server-side Supabase Service Role Key (strictly kept as encrypted Secret in Cloudflare Pages)
+  SUPABASE_SERVICE_ROLE_KEY?: string;
 }
 
 export interface CfEventContext<Env = CfEnv> {
