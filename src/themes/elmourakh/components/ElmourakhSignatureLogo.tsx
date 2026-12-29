@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 export type SignatureSizePreset = 'intro' | 'hero' | 'nav' | 'sidebar' | 'footer';
 
@@ -81,86 +81,98 @@ export const ElmourakhSignatureLogo: React.FC<ElmourakhSignatureLogoProps> = ({
 };
 
 /**
- * Compact square MS Ember Monogram Emblem for collapsed sidebars & mobile headers.
+ * Compact square MS Ember Monogram Emblem for collapsed sidebars, mobile headers & print cards.
+ * Uses React useId() so multiple instances (e.g. 18 printed access cards per page) never collide.
  */
-export const ElmourakhMonogramBadge: React.FC<{ className?: string }> = ({
-  className = 'w-10 h-10',
-}) => (
-  <svg
-    viewBox="0 0 64 64"
-    fill="none"
-    className={className}
-    aria-label="المؤرخ — أ. محمد سعيد"
-  >
-    <defs>
-      <linearGradient id="emBadgeBg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#1A1410" />
-        <stop offset="100%" stopColor="#0C0A09" />
-      </linearGradient>
-      <linearGradient
-        id="emBadgeEmber"
-        x1="10"
-        y1="10"
-        x2="54"
-        y2="54"
-        gradientUnits="userSpaceOnUse"
-      >
-        <stop offset="0%" stopColor="#FFE28A" />
-        <stop offset="48%" stopColor="#F59E0B" />
-        <stop offset="100%" stopColor="#E6681A" />
-      </linearGradient>
-    </defs>
-    <rect
-      x="2"
-      y="2"
-      width="60"
-      height="60"
-      rx="16"
-      fill="url(#emBadgeBg)"
-      stroke="url(#emBadgeEmber)"
-      strokeWidth="2.4"
-    />
-    <circle
-      cx="32"
-      cy="32"
-      r="23"
-      stroke="#F59E0B"
-      strokeOpacity="0.24"
-      strokeWidth="1"
-      strokeDasharray="3 4"
-    />
-    <path
-      d="M13 43V21L22.5 34L32 21V43"
-      stroke="#FFF8EE"
-      strokeWidth="4.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M50 24.5C48.2 22 44.5 21 41.2 21.8C37.6 22.6 36.2 25.4 37.6 28.1C39 30.8 45.8 31.3 48.2 33.8C50.6 36.3 49.4 40.8 45.4 42.3C41.8 43.6 37.8 42.6 35.8 40"
-      stroke="url(#emBadgeEmber)"
-      strokeWidth="4.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <rect
-      x="23"
-      y="48"
-      width="7"
-      height="4.5"
-      rx="1.2"
-      transform="skewX(-18) translate(16 0)"
-      fill="url(#emBadgeEmber)"
-    />
-    <rect
-      x="32.5"
-      y="48"
-      width="7"
-      height="4.5"
-      rx="1.2"
-      transform="skewX(-18) translate(16 0)"
-      fill="url(#emBadgeEmber)"
-    />
-  </svg>
-);
+export const ElmourakhMonogramBadge: React.FC<{
+  className?: string;
+  variant?: 'color' | 'bw';
+}> = ({ className = 'w-10 h-10', variant = 'color' }) => {
+  const rawId = useId();
+  const idPrefix = `em-badge-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const bgId = `${idPrefix}-bg`;
+  const emberId = `${idPrefix}-ember`;
+  const isBw = variant === 'bw';
+
+  return (
+    <svg
+      viewBox="0 0 64 64"
+      fill="none"
+      className={className}
+      aria-label="المؤرخ — أ. محمد سعيد"
+    >
+      {!isBw && (
+        <defs>
+          <linearGradient id={bgId} x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#1A1410" />
+            <stop offset="100%" stopColor="#0C0A09" />
+          </linearGradient>
+          <linearGradient
+            id={emberId}
+            x1="10"
+            y1="10"
+            x2="54"
+            y2="54"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stopColor="#FFE28A" />
+            <stop offset="48%" stopColor="#F59E0B" />
+            <stop offset="100%" stopColor="#E6681A" />
+          </linearGradient>
+        </defs>
+      )}
+      <rect
+        x="2"
+        y="2"
+        width="60"
+        height="60"
+        rx="16"
+        fill={isBw ? '#FFFFFF' : `url(#${bgId})`}
+        stroke={isBw ? '#000000' : `url(#${emberId})`}
+        strokeWidth="2.6"
+      />
+      <circle
+        cx="32"
+        cy="32"
+        r="23"
+        stroke={isBw ? '#000000' : '#F59E0B'}
+        strokeOpacity={isBw ? '0.28' : '0.24'}
+        strokeWidth="1"
+        strokeDasharray="3 4"
+      />
+      <path
+        d="M13 43V21L22.5 34L32 21V43"
+        stroke={isBw ? '#000000' : '#FFF8EE'}
+        strokeWidth="4.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M50 24.5C48.2 22 44.5 21 41.2 21.8C37.6 22.6 36.2 25.4 37.6 28.1C39 30.8 45.8 31.3 48.2 33.8C50.6 36.3 49.4 40.8 45.4 42.3C41.8 43.6 37.8 42.6 35.8 40"
+        stroke={isBw ? '#000000' : `url(#${emberId})`}
+        strokeWidth="4.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect
+        x="23"
+        y="48"
+        width="7"
+        height="4.5"
+        rx="1.2"
+        transform="skewX(-18) translate(16 0)"
+        fill={isBw ? '#000000' : `url(#${emberId})`}
+      />
+      <rect
+        x="32.5"
+        y="48"
+        width="7"
+        height="4.5"
+        rx="1.2"
+        transform="skewX(-18) translate(16 0)"
+        fill={isBw ? '#000000' : `url(#${emberId})`}
+      />
+    </svg>
+  );
+};
 

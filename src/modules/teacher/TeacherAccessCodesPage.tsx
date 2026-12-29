@@ -4,11 +4,17 @@ import {
   Check,
   Copy,
   Download,
+  Hash,
+  Info,
   KeyRound,
+  LayoutGrid,
   Loader2,
+  Palette,
   Plus,
   Printer,
+  Scissors,
   Search,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { supabase } from '@/core/supabase';
@@ -18,6 +24,11 @@ import { formatArabicDate } from '@/core/utils/egyptianAcademic';
 import { Modal } from '@/core/components/Modal';
 import { TableSkeletonRows } from '@/core/components/Skeleton';
 import { useToast } from '@/core/components/ToastProvider';
+import {
+  AccessCodePrintCard,
+  type PrintCardDensity,
+  type PrintCardFinish,
+} from '@/modules/teacher/components/AccessCodePrintCard';
 
 interface EnrichedAccessCode extends AccessCode {
   courses: { title: string } | null;
@@ -25,7 +36,27 @@ interface EnrichedAccessCode extends AccessCode {
 }
 
 const READABLE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const CARDS_PER_A4_PAGE = 18; // 3 columns x 6 rows fits cleanly on A4 portrait without splitting cards
+
+const PRINT_FINISH_OPTIONS: Array<{
+  value: PrintCardFinish;
+  label: string;
+  hint: string;
+}> = [
+  { value: 'branded', label: 'ملوّن أنيق (موفّر حبر)', hint: 'هيدر بهوية المنصة وخلفية فاتحة' },
+  { value: 'dark', label: 'فخم داكن (للمطابع)', hint: 'كارت VIP داكن كامل للكوشيه' },
+  { value: 'bw', label: 'أبيض وأسود (اقتصادي)', hint: 'مخصص لطابعات الليزر العادية' },
+];
+
+const PRINT_DENSITY_OPTIONS: Array<{
+  value: PrintCardDensity;
+  count: number;
+  label: string;
+  gridDesc: string;
+}> = [
+  { value: '12', count: 12, label: '12 كارت / صفحة', gridDesc: 'كبير (2×6)' },
+  { value: '15', count: 15, label: '15 كارت / صفحة', gridDesc: 'متوازن (3×5)' },
+  { value: '18', count: 18, label: '18 كارت / صفحة', gridDesc: 'مضغوط (3×6)' },
+];
 
 function sanitizeCodePrefix(raw: string): string {
   return raw
@@ -72,6 +103,15 @@ export const TeacherAccessCodesPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [printPreviewMode, setPrintPreviewMode] = useState(false);
+
+  // Print Studio Settings
+  const [printFinish, setPrintFinish] = useState<PrintCardFinish>('branded');
+  const [printDensity, setPrintDensity] = useState<PrintCardDensity>('15');
+  const [showCutGuides, setShowCutGuides] = useState(true);
+  const [showSerialNumbers, setShowSerialNumbers] = useState(true);
+  const [showBatchOnCard, setShowBatchOnCard] = useState(true);
+  const [showFooterMeta, setShowFooterMeta] = useState(true);
+  const [cardInstruction, setCardInstruction] = useState('سجّل دخولك بالمنصة وأدخل الكود لتفعيل الكورس');
 
   // Bulk Generate Modal State
   const [generateModalOpen, setGenerateModalOpen] = useState(false);
@@ -146,10 +186,19 @@ export const TeacherAccessCodesPage: React.FC = () => {
     return filteredCodes.filter((c) => !c.is_used);
   }, [filteredCodes, filterStatus]);
 
+  const cardsPerA4Page = Number(printDensity) || 15;
+
   const printablePages = useMemo(
-    () => chunkArray(printableCodes, CARDS_PER_A4_PAGE),
-    [printableCodes]
+    () => chunkArray(printableCodes, cardsPerA4Page),
+    [printableCodes, cardsPerA4Page]
   );
+
+  const activeTemplateName =
+    tenant.theme_key === 'shazly'
+      ? 'تصميم THE COMPASS الملكي (شعار البوصلة)'
+      : tenant.theme_key === 'elmourakh'
+      ? 'تصميم المؤرخ التراثي (شعار MS والعنبر)'
+      : `تصميم ${tenant.brand_name} المخصص`;
 
   const openGenerateModal = () => {
     if (courses.length === 0) {
@@ -619,63 +668,230 @@ export const TeacherAccessCodesPage: React.FC = () => {
           ))}
       </div>
 
-      {/* Print-Ready Monochrome A4 Cuttable Cards Grid (Paginated 18 cards = 3x6 per A4 sheet!) */}
-      <div className={printPreviewMode ? 'block' : 'hidden print-only'}>
-        <div className="bg-white text-black p-4 sm:p-6 rounded-2xl border border-zinc-300 print:border-0 print:p-0 print:rounded-none">
-          <div className="no-print mb-4 pb-3 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs font-bold text-zinc-700">
-              معاينة طباعة A4 أبيض وأسود — {printableCodes.length} كارت ({printablePages.length}{' '}
-              {printablePages.length === 1 ? 'صفحة A4' : 'صفحات A4'}، 18 كارت لكل صفحة دون تقطيع)
-            </p>
+      {/* Branded Print Studio & A4 Cuttable Cards Grid */}
+      <div className={printPreviewMode ? 'block space-y-5 print:space-y-0' : 'hidden print-only'}>
+        {/* Print Studio Controls (Hidden in actual @media print) */}
+        <div className="no-print surface-card rounded-3xl p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-zinc-200/80 dark:border-white/[0.08]">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brand-primary/10 text-brand-primary text-[11px] font-extrabold">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{activeTemplateName}</span>
+                </span>
+                <span className="text-xs font-bold text-zinc-500 dark:text-zinc-400 tabular-nums">
+                  {printableCodes.length} كارت • {printablePages.length}{' '}
+                  {printablePages.length === 1 ? 'صفحة A4' : 'صفحات A4'}
+                </span>
+              </div>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                تم تخصيص تصميم الكروت تلقائياً بهوية وشعار منصتك — خصّص نمط الطباعة والكثافة ثم اطبع أو احفظ كـ PDF
+              </p>
+            </div>
+
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-black text-white text-xs font-extrabold hover:bg-zinc-800 transition-colors"
+              disabled={printableCodes.length === 0}
+              className="inline-flex items-center gap-2 px-5 h-10 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-extrabold shadow-md shadow-brand-primary/20 hover:opacity-95 transition-opacity disabled:opacity-50"
             >
-              <Printer className="w-3.5 h-3.5" />
-              <span>إرسال للطابعة الآن</span>
+              <Printer className="w-4 h-4" />
+              <span>طباعة / حفظ PDF الآن</span>
             </button>
           </div>
 
+          {/* Row 1: Print Finish & Sheet Density */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <label className="flex items-center gap-1.5 text-xs font-extrabold text-zinc-700 dark:text-zinc-200">
+                <Palette className="w-3.5 h-3.5 text-brand-primary" />
+                <span>نمط وألوان الطباعة</span>
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {PRINT_FINISH_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setPrintFinish(opt.value)}
+                    className={`rounded-xl p-2.5 text-right border transition-all cursor-pointer ${
+                      printFinish === opt.value
+                        ? 'border-brand-primary bg-brand-primary/[0.08] ring-1 ring-brand-primary/30'
+                        : 'border-zinc-200/80 dark:border-white/10 hover:border-brand-primary/40'
+                    }`}
+                  >
+                    <p className="text-[11px] sm:text-xs font-extrabold text-zinc-900 dark:text-zinc-100 leading-snug">
+                      {opt.label}
+                    </p>
+                    <p className="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5 line-clamp-1">
+                      {opt.hint}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="flex items-center gap-1.5 text-xs font-extrabold text-zinc-700 dark:text-zinc-200">
+                <LayoutGrid className="w-3.5 h-3.5 text-brand-primary" />
+                <span>مقاس وعدد الكروت في ورقة A4</span>
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {PRINT_DENSITY_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setPrintDensity(opt.value)}
+                    className={`rounded-xl p-2.5 text-right border transition-all cursor-pointer ${
+                      printDensity === opt.value
+                        ? 'border-brand-primary bg-brand-primary/[0.08] ring-1 ring-brand-primary/30'
+                        : 'border-zinc-200/80 dark:border-white/10 hover:border-brand-primary/40'
+                    }`}
+                  >
+                    <p className="text-[11px] sm:text-xs font-extrabold text-zinc-900 dark:text-zinc-100 tabular-nums">
+                      {opt.label}
+                    </p>
+                    <p className="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      {opt.gridDesc}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Row 2: Quick Display Toggles + Custom Note */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1 items-center">
+            <div className="lg:col-span-7 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCutGuides((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  showCutGuides
+                    ? 'border-brand-primary/50 bg-brand-primary/10 text-brand-primary'
+                    : 'border-zinc-200 dark:border-white/10 text-zinc-500 dark:text-zinc-400'
+                }`}
+              >
+                <Scissors className="w-3.5 h-3.5" />
+                <span>خطوط القص</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowSerialNumbers((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  showSerialNumbers
+                    ? 'border-brand-primary/50 bg-brand-primary/10 text-brand-primary'
+                    : 'border-zinc-200 dark:border-white/10 text-zinc-500 dark:text-zinc-400'
+                }`}
+              >
+                <Hash className="w-3.5 h-3.5" />
+                <span>ترقيم الكروت (#001)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowBatchOnCard((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  showBatchOnCard
+                    ? 'border-brand-primary/50 bg-brand-primary/10 text-brand-primary'
+                    : 'border-zinc-200 dark:border-white/10 text-zinc-500 dark:text-zinc-400'
+                }`}
+              >
+                <span>اسم الدفعة</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowFooterMeta((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  showFooterMeta
+                    ? 'border-brand-primary/50 bg-brand-primary/10 text-brand-primary'
+                    : 'border-zinc-200 dark:border-white/10 text-zinc-500 dark:text-zinc-400'
+                }`}
+              >
+                <span>الرابط ورقم الواتساب</span>
+              </button>
+            </div>
+
+            <div className="lg:col-span-5">
+              <input
+                type="text"
+                value={cardInstruction}
+                onChange={(e) => setCardInstruction(e.target.value)}
+                maxLength={70}
+                placeholder="سطر تعليمات مختصر يظهر أسفل الكود (اختياري)..."
+                className="w-full h-9 rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-900/70 text-zinc-900 dark:text-zinc-50 px-3 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-primary/25 focus:border-brand-primary"
+              />
+            </div>
+          </div>
+
+          {printFinish !== 'bw' && (
+            <div className="flex items-center gap-2 rounded-xl bg-amber-500/10 border border-amber-500/20 px-3 py-2 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+              <Info className="w-4 h-4 shrink-0" />
+              <span>
+                نصيحة للطباعة الملوّنة: تأكد من تفعيل خيار «رسومات الخلفية / Background graphics» في نافذة الطباعة لظهور ألوان الهيدر والخلفيات بدقة كاملة.
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Live A4 Paper Sheets */}
+        {printableCodes.length === 0 ? (
+          <div className="no-print surface-card rounded-3xl p-10 text-center space-y-2">
+            <p className="font-extrabold text-zinc-900 dark:text-zinc-100">
+              لا توجد أكواد متاحة للطباعة في الفلتر الحالي
+            </p>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              تأكد من اختيار دفعة أو كورس يحتوي على أكواد غير مستخدمة، أو اختر حالة «مستخدم فقط».
+            </p>
+          </div>
+        ) : (
           <div className="space-y-6 print:space-y-0">
             {printablePages.map((pageCards, pageIdx) => (
               <div
                 key={pageIdx}
-                className={`print-page grid grid-cols-2 sm:grid-cols-3 gap-3 ${
+                className={`print-sheet bg-white text-black p-4 sm:p-6 rounded-2xl border border-zinc-300 shadow-sm ${
                   pageIdx < printablePages.length - 1 ? 'print-page-break' : ''
                 }`}
               >
-                {pageCards.map((card) => (
-                  <div
-                    key={card.id}
-                    className="print-card border-2 border-dashed border-black rounded-lg p-3 text-center bg-white text-black flex flex-col justify-between min-h-[124px]"
-                  >
-                    <div className="border-b border-black/30 pb-1">
-                      <p className="text-xs font-black truncate text-black">{tenant.brand_name}</p>
-                      <p className="text-[10px] font-bold truncate mt-0.5 text-black">
-                        {card.courses?.title || 'كورس تعليمي'}
-                      </p>
-                    </div>
+                <div className="no-print mb-3 pb-2 border-b border-zinc-200 flex items-center justify-between text-[11px] font-bold text-zinc-500 tabular-nums">
+                  <span>
+                    ورقة A4 رقم {pageIdx + 1} من {printablePages.length}
+                  </span>
+                  <span>
+                    {pageCards.length} كارت ({printDensity === '12' ? '2×6' : printDensity === '15' ? '3×5' : '3×6'})
+                  </span>
+                </div>
 
-                    <div className="my-2 py-1.5 px-2 border border-black rounded bg-white">
-                      <p
-                        dir="ltr"
-                        className="font-mono text-sm font-black tracking-widest text-black select-all"
-                      >
-                        {card.code}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between text-[9px] font-bold text-black">
-                      <span className="truncate">{card.batch_label || 'كارت تفعيل'}</span>
-                      <span className="shrink-0 mr-1">صالح لمرة واحدة</span>
-                    </div>
-                  </div>
-                ))}
+                <div
+                  className={`print-page grid gap-3 ${
+                    printDensity === '12'
+                      ? 'print-page-cols-2 grid-cols-1 sm:grid-cols-2'
+                      : 'print-page-cols-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+                  }`}
+                >
+                  {pageCards.map((card, cardIdx) => (
+                    <AccessCodePrintCard
+                      key={card.id}
+                      tenant={tenant}
+                      code={card.code}
+                      courseTitle={card.courses?.title || 'كورس تعليمي'}
+                      batchLabel={card.batch_label}
+                      serialNumber={pageIdx * cardsPerA4Page + cardIdx + 1}
+                      finish={printFinish}
+                      density={printDensity}
+                      showCutGuides={showCutGuides}
+                      showSerial={showSerialNumbers}
+                      showBatch={showBatchOnCard}
+                      showFooterMeta={showFooterMeta}
+                      customNote={cardInstruction.trim() || undefined}
+                    />
+                  ))}
+                </div>
               </div>
             ))}
           </div>
-        </div>
+        )}
       </div>
 
       {/* Bulk Generate Modal */}

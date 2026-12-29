@@ -108,11 +108,11 @@
   background: rgba(113, 113, 122, 0.65);
 }
 
-/* Monochrome A4 Print View for Access Codes (Strict multi-page pagination without split cards) */
+/* Branded & Monochrome A4 Print View for Access Codes (Strict multi-page pagination without split cards) */
 @media print {
   @page {
     size: A4 portrait;
-    margin: 10mm;
+    margin: 8mm;
   }
 
   html,
@@ -127,8 +127,13 @@
     overflow: visible !important;
     margin: 0 !important;
     padding: 0 !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .no-print {
@@ -139,13 +144,30 @@
     display: block !important;
   }
 
+  .print-sheet {
+    background: #ffffff !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+  }
+
   .print-page {
     display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 4mm !important;
     width: 100% !important;
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  .print-page-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 4mm !important;
+  }
+
+  .print-page-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 3mm !important;
   }
 
   .print-page-break {
@@ -157,9 +179,19 @@
     break-inside: avoid !important;
     page-break-inside: avoid !important;
     -webkit-column-break-inside: avoid !important;
-    border: 1.5pt dashed #000000 !important;
-    background: #ffffff !important;
-    color: #000000 !important;
     box-shadow: none !important;
+  }
+
+  /* Exact A4 height budgets (297mm - 16mm margins = 281mm usable height) */
+  .print-card-12 {
+    height: 43mm !important;
+  }
+
+  .print-card-15 {
+    height: 52.5mm !important;
+  }
+
+  .print-card-18 {
+    height: 43.5mm !important;
   }
 }
