@@ -49,6 +49,38 @@ function stripYouTubeCaptions(target: YTPlayerInstance): void {
 }
 
 /**
+ * Signatures commonly injected into page DOM by video-downloader browser extensions
+ * (IDM Integration Module, Video DownloadHelper, CocoCut, SaveFrom, 1-Click YT Downloaders, etc.).
+ */
+const DOWNLOADER_EXT_SIGNATURE_REGEX =
+  /(idm[_-]|add[-_]?to[-_]?idm|vdh[-_]|cococut|savefrom|y2mate|yt1s|videodownload|video[-_]?downloader|flash[-_]?video[-_]?downloader|1click[-_]?yt|oneclick[-_]?youtube|yt[-_]?download[-_]?btn)/i;
+
+const EXTENSION_URL_REGEX = /(?:chrome|moz|safari|edge)-extension:\/\//i;
+
+function isSuspiciousInjectedExtensionNode(node: Node): boolean {
+  if (!(node instanceof HTMLElement)) return false;
+  const tag = node.tagName;
+  const idAndClass = `${node.id || ''} ${typeof node.className === 'string' ? node.className : ''}`;
+  if (idAndClass.trim() && DOWNLOADER_EXT_SIGNATURE_REGEX.test(idAndClass)) {
+    return true;
+  }
+
+  // Check injected iframes, scripts, links, or buttons referencing browser extension URLs
+  if (tag === 'IFRAME' || tag === 'SCRIPT' || tag === 'OBJECT' || tag === 'EMBED') {
+    const src = node.getAttribute('src') || '';
+    if (EXTENSION_URL_REGEX.test(src)) return true;
+  }
+
+  // Check inline background-image or custom attributes pointing to extension resources inside player/overlays
+  const styleAttr = node.getAttribute('style') || '';
+  if (styleAttr && EXTENSION_URL_REGEX.test(styleAttr) && DOWNLOADER_EXT_SIGNATURE_REGEX.test(node.outerHTML.slice(0, 400))) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
  * 11 curated safe zones including 3 inner central Anti-Zoom / Anti-Crop zones so
  * cropping or zooming a screen recording can never hide the student's identity.
  */
@@ -227,8 +259,11 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
   const sessionTokenRef = useRef<string>(generateUuid());
   const pendingBucketsRef = useRef<Set<number>>(new Set());
   const lastPollPosRef = useRef<number | null>(null);
+  const currentTimeRef = useRef<number>(0);
   const isPlayingRef = useRef<boolean>(false);
   const initialStartRef = useRef<number>(initialStartSeconds);
+  const autoPlayAfterFocusResumeRef = useRef<boolean>(false);
+  const fullscreenGraceUntilRef = useRef<number>(0);
   const isSeekingRef = useRef<boolean>(false);
   const speedRef = useRef<number>(1);
   const hideControlsTimerRef = useRef<number | null>(null);
@@ -245,6 +280,7 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
   const [isBuffering, setIsBuffering] = useState(false);
   const [topTitleMaskActive, setTopTitleMaskActive] = useState(true);
   const [domTamperReason, setDomTamperReason] = useState<string | null>(null);
+  const [focusLostPause, setFocusLostPause] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(100);
@@ -273,6 +309,10 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
   useEffect(() => {
     isPlayingRef.current = isPlaying;
   }, [isPlaying]);
+
+  useEffect(() => {
+    currentTimeRef.current = currentTime;
+  }, [currentTime]);
 
   const flushProgressHeartbeat = useCallback(
     (reason: 'interval' | 'pause' | 'ended' | 'unmount') => {
@@ -423,14 +463,105 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
     }
   }, [isPlaying, videoId]);
 
-  const effectiveBlocked = isBlocked || Boolean(domTamperReason);
+  const effectiveBlocked = isBlocked || Boolean(domTamperReason) || focusLostPause;
 
-  // DOM Tampering Protection (MutationObserver + Computed Style Integrity Guard):
-  // Immediately locks player if extensions (e.g. uBlock Element Zapper / Stylus) remove or hide watermark/shield!
+  // Focus-Loss & Tab-Hide Complete Iframe Teardown:
+  // When a student leaves the tab OR clicks outside our page (e.g. browser extension toolbar,
+  // external recorder, or Snipping Tool), IMMEDIATELY destroy and unmount the entire video iframe
+  // from the DOM so zero video URL remains inspectable, while remembering their exact second to resume!
+  useEffect(() => {
+    if (!enforceDomIntegrity || effectiveBlocked) return;
+
+    const triggerFocusTeardown = () => {
+      if (Date.now() < fullscreenGraceUntilRef.current) return;
+
+      // Save current playback second before tearing down the iframe
+      let liveSec = currentTimeRef.current || 0;
+      try {
+        const ytPos = playerRef.current?.getCurrentTime?.();
+        if (typeof ytPos === 'number' && Number.isFinite(ytPos) && ytPos > 0) {
+          liveSec = ytPos;
+        }
+      } catch {
+        // Ignore
+      }
+      if (liveSec > 1) {
+        initialStartRef.current = Math.floor(liveSec);
+      }
+
+      flushProgressHeartbeat('pause');
+
+      // Synchronously destroy the YouTube iframe right now (don't wait for next tick!)
+      if (playerRef.current) {
+        try {
+          playerRef.current.pauseVideo();
+          playerRef.current.destroy();
+        } catch {
+          // Ignore destroy errors
+        }
+        playerRef.current = null;
+      }
+
+      setIsPlaying(false);
+      setReady(false);
+      setFocusLostPause(true);
+    };
+
+    const handleWindowBlur = () => {
+      triggerFocusTeardown();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        triggerFocusTeardown();
+      }
+    };
+
+    window.addEventListener('blur', handleWindowBlur);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('blur', handleWindowBlur);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [enforceDomIntegrity, effectiveBlocked, flushProgressHeartbeat]);
+
+  // DOM Tampering & Extension Injection Guard (MutationObserver + Computed Style Integrity):
+  // 1) Immediately unmounts iframe if extensions hide/remove watermark or Glass Shield.
+  // 2) Immediately unmounts iframe if video-downloader extensions (IDM / VDH / CocoCut / 1-Click)
+  //    inject buttons, iframes, or scripts into the player or document.
   useEffect(() => {
     if (!enforceDomIntegrity || effectiveBlocked) return;
     const wrapper = wrapperRef.current;
     if (!wrapper || typeof MutationObserver === 'undefined') return;
+
+    const triggerExtensionBlock = () => {
+      if (playerRef.current) {
+        try {
+          playerRef.current.pauseVideo();
+          playerRef.current.destroy();
+        } catch {
+          // Ignore
+        }
+        playerRef.current = null;
+      }
+      setDomTamperReason(
+        'تم رصد إضافة متصفح غير مصرح بها (إضافة تحميل فيديو أو تعديل صفحة) — يرجى تعطيل إضافات التحميل على هذا الموقع ثم إعادة المحاولة.'
+      );
+    };
+
+    // Initial scan for already-injected video-downloader extension elements
+    const scanExistingExtensions = () => {
+      const suspiciousNodes = document.querySelectorAll(
+        'iframe[src*="extension://"], script[src*="extension://"], [id*="idm_"], [id*="vdh"], [class*="cococut"], [class*="savefrom"], [id*="cococut"]'
+      );
+      if (suspiciousNodes.length > 0) {
+        triggerExtensionBlock();
+        return true;
+      }
+      return false;
+    };
+
+    if (scanExistingExtensions()) return;
 
     const verifyIntegrity = () => {
       const wm = primaryWatermarkRef.current;
@@ -487,22 +618,50 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
       }
     };
 
-    const observer = new MutationObserver(() => {
+    const wrapperObserver = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        for (const added of Array.from(m.addedNodes)) {
+          if (isSuspiciousInjectedExtensionNode(added)) {
+            triggerExtensionBlock();
+            return;
+          }
+        }
+      }
       verifyIntegrity();
     });
 
-    observer.observe(wrapper, {
+    wrapperObserver.observe(wrapper, {
       childList: true,
       subtree: true,
       attributes: true,
       attributeFilter: ['style', 'class', 'hidden'],
     });
 
+    // Global observer watches for downloader extensions injecting floating bars/iframes onto document.body
+    const docObserver = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        for (const added of Array.from(m.addedNodes)) {
+          if (isSuspiciousInjectedExtensionNode(added)) {
+            triggerExtensionBlock();
+            return;
+          }
+        }
+      }
+    });
+
+    if (document.body) {
+      docObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+      });
+    }
+
     // Periodic computed-style check catches external stylesheets (e.g. Stylus / uBlock cosmetic CSS rules)
     const cssCheckTimer = window.setInterval(verifyIntegrity, 2000);
 
     return () => {
-      observer.disconnect();
+      wrapperObserver.disconnect();
+      docObserver.disconnect();
       window.clearInterval(cssCheckTimer);
     };
   }, [enforceDomIntegrity, effectiveBlocked, videoProvider, videoId]);
@@ -514,6 +673,8 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
     pendingBucketsRef.current.clear();
     lastPollPosRef.current = null;
     initialStartRef.current = initialStartSeconds;
+    autoPlayAfterFocusResumeRef.current = false;
+    setFocusLostPause(false);
     setResumedFromSeconds(null);
     setIsEnded(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -603,9 +764,11 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
             setVolume(event.target.getVolume?.() ?? 100);
             setIsMuted(event.target.isMuted?.() ?? false);
 
-            // Auto-resume playback from saved timestamp when meaningful (> 5s and not near the very end)
+            // Auto-resume playback from saved timestamp when meaningful (> 1s and not near the very end)
             const resumeSec = Math.floor(initialStartRef.current || 0);
-            if (resumeSec > 5 && (readyDur === 0 || resumeSec < readyDur - 15)) {
+            const wasFocusResume = autoPlayAfterFocusResumeRef.current;
+            autoPlayAfterFocusResumeRef.current = false;
+            if (resumeSec > 1 && (readyDur === 0 || resumeSec < readyDur - 15)) {
               try {
                 event.target.seekTo(resumeSec, true);
                 setCurrentTime(resumeSec);
@@ -618,6 +781,13 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
                 }, 9000);
               } catch {
                 // Ignore seek error on ready
+              }
+            }
+            if (wasFocusResume) {
+              try {
+                event.target.playVideo();
+              } catch {
+                // Ignore autoplay restriction
               }
             }
             setReady(true);
@@ -825,6 +995,8 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
   // Trigger Fullscreen strictly on OUTER container div (never raw iframe!) with iOS CSS Fullscreen fallback
   const toggleFullscreen = useCallback(async () => {
     if (!wrapperRef.current) return;
+    // Prevent transient browser blur events during native fullscreen transition from detaching the iframe
+    fullscreenGraceUntilRef.current = Date.now() + 900;
     const doc = document as VendorFullscreenDocument;
     const fsElement = doc.fullscreenElement || doc.webkitFullscreenElement;
 
@@ -906,8 +1078,12 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
     ? 'w-full h-full rounded-none border-0'
     : 'relative w-full aspect-video rounded-2xl ring-1 ring-black/10 dark:ring-white/10';
 
-  // Graceful Security Lockdown Overlay (detaches video iframe on DevTools OR DOM/Watermark tampering)
+  // Graceful Security Lockdown Overlay (COMPLETELY UNMOUNTS video iframe on DevTools, Focus-Loss, OR Extension/DOM tampering)
   if (effectiveBlocked) {
+    const isFocusOnlyLock = focusLostPause && !isBlocked && !domTamperReason;
+    const resumeTimeLabel =
+      initialStartRef.current > 1 ? formatVideoTime(initialStartRef.current) : null;
+
     return (
       <div
         ref={wrapperRef}
@@ -918,23 +1094,46 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
           <ShieldAlert className="w-8 h-8" />
         </div>
         <h4 className="text-base sm:text-lg font-extrabold text-white">
-          تم إيقاف التشغيل مؤقتاً لحماية المحاضرة
+          {isFocusOnlyLock
+            ? 'تم فصل المشغل مؤقتاً لحماية المحاضرة عند مغادرة النافذة'
+            : 'تم إيقاف التشغيل مؤقتاً لحماية المحاضرة'}
         </h4>
         <p className="text-xs sm:text-sm text-zinc-300 max-w-md mt-2 leading-relaxed">
           {domTamperReason ||
             blockReason ||
-            'يرجى إغلاق أدوات المطورين (DevTools) ثم الضغط على زر استكمال المشاهدة.'}
+            (isFocusOnlyLock
+              ? 'حرصاً على حماية المحتوى، يتم إزالة مشغل الفيديو فور مغادرة نافذة المنصة أو الانتقال لتبويب آخر. اضغط أدناه للاستكمال من نفس اللحظة بدون استهلاك مشاهدة جديدة.'
+              : 'يرجى إغلاق أدوات المطورين (DevTools) ثم الضغط على زر استكمال المشاهدة.')}
         </p>
         <button
           type="button"
           onClick={() => {
+            if (isFocusOnlyLock) {
+              autoPlayAfterFocusResumeRef.current = true;
+              setFocusLostPause(false);
+              return;
+            }
             setDomTamperReason(null);
+            setFocusLostPause(false);
             onRetryUnblock?.();
           }}
           className="mt-5 inline-flex items-center gap-2 px-6 h-11 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-brand-primary/25 hover:opacity-95 transition-opacity"
         >
-          <RefreshCw className="w-4 h-4" />
-          <span>تحقق واستكمال المشاهدة</span>
+          {isFocusOnlyLock ? (
+            <>
+              <Play className="w-4 h-4 fill-current" />
+              <span>
+                {resumeTimeLabel
+                  ? `استكمال المشاهدة من ${resumeTimeLabel}`
+                  : 'استكمال المشاهدة الآن'}
+              </span>
+            </>
+          ) : (
+            <>
+              <RefreshCw className="w-4 h-4" />
+              <span>تحقق واستكمال المشاهدة</span>
+            </>
+          )}
         </button>
       </div>
     );
