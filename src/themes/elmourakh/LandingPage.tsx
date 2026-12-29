@@ -34,6 +34,8 @@ import { hasPlayedElmourakhIntro } from '@/themes/elmourakh/components/Elmourakh
 import {
   buildSignatureRevealTimeline,
   createEmberParticleSystem,
+  isLowPowerDevice,
+  prefersReducedMotion,
 } from '@/themes/elmourakh/utils/signatureTimeline';
 import ThemeShell from '@/themes/elmourakh/ThemeShell';
 import teacherPortraitCutout from '@/themes/elmourakh/assets/teacher-portrait.webp';
@@ -155,16 +157,18 @@ export const LandingPage: React.FC = () => {
   // Animate Hero entrance + Hero signature reveal right when intro completes (or immediately if returning visitor)
   useEffect(() => {
     if (!introDone || !pageRef.current) return;
+    if (prefersReducedMotion()) return;
 
     const ctx = gsap.context(() => {
+      const lowPower = isLowPowerDevice();
       gsap.fromTo(
         '.hero-stagger',
-        { y: 26, opacity: 0 },
+        { y: lowPower ? 14 : 24, opacity: 0 },
         {
           y: 0,
           opacity: 1,
-          duration: 0.78,
-          stagger: 0.09,
+          duration: lowPower ? 0.5 : 0.72,
+          stagger: lowPower ? 0.05 : 0.08,
           ease: 'power3.out',
           clearProps: 'transform',
         }
@@ -172,13 +176,13 @@ export const LandingPage: React.FC = () => {
 
       gsap.fromTo(
         '.hero-portrait-reveal',
-        { y: 34, scale: 0.96, opacity: 0 },
+        { y: lowPower ? 16 : 30, scale: 0.97, opacity: 0 },
         {
           y: 0,
           scale: 1,
           opacity: 1,
-          duration: 0.95,
-          delay: 0.1,
+          duration: lowPower ? 0.58 : 0.88,
+          delay: 0.06,
           ease: 'power3.out',
           clearProps: 'transform',
         }
@@ -186,7 +190,7 @@ export const LandingPage: React.FC = () => {
 
       if (heroLockupRef.current) {
         const tl = buildSignatureRevealTimeline(heroLockupRef.current);
-        tl.delay(0.18);
+        tl.delay(0.12);
       }
     }, pageRef);
 
@@ -198,13 +202,15 @@ export const LandingPage: React.FC = () => {
     const pageEl = pageRef.current;
     if (!pageEl) return;
 
-    const embers = createEmberParticleSystem(heroEmberCanvasRef.current, 24);
+    const reducedMotion = prefersReducedMotion();
+    const lowPower = isLowPowerDevice();
+    const embers = createEmberParticleSystem(heroEmberCanvasRef.current, lowPower ? 10 : 18);
     const isTouch = window.matchMedia('(pointer: coarse)').matches;
     const cleanups: Array<() => void> = [];
 
     const ctx = gsap.context(() => {
-      // 1. Monumental Background Typography Pointer Parallax (Desktop)
-      if (!isTouch && bgMohamedRef.current && bgSaidRef.current) {
+      // 1. Monumental Background Typography Pointer Parallax (Desktop capable devices only)
+      if (!isTouch && !reducedMotion && bgMohamedRef.current && bgSaidRef.current) {
         const moveMohX = gsap.quickTo(bgMohamedRef.current, 'x', {
           duration: 0.9,
           ease: 'power3.out',
@@ -248,8 +254,8 @@ export const LandingPage: React.FC = () => {
         onLeaveBack: () => embers.stop(),
       });
 
-      // 3. Magnetic CTA Buttons (Desktop)
-      if (!isTouch) {
+      // 3. Magnetic CTA Buttons (Desktop only)
+      if (!isTouch && !reducedMotion) {
         pageEl.querySelectorAll<HTMLElement>('.magnetic-cta').forEach((btn) => {
           const moveX = gsap.quickTo(btn, 'x', { duration: 0.4, ease: 'power3.out' });
           const moveY = gsap.quickTo(btn, 'y', { duration: 0.4, ease: 'power3.out' });
@@ -347,29 +353,31 @@ export const LandingPage: React.FC = () => {
         });
       });
 
-      // 5. Methodology Bento Cards Reveal
-      gsap.from('.bento-card', {
-        y: 40,
-        scale: 0.96,
-        opacity: 0,
-        duration: 0.78,
-        stagger: 0.11,
-        ease: 'power3.out',
-        clearProps: 'transform',
-        scrollTrigger: { trigger: '#sec-method', start: 'top 78%', once: true },
-      });
+      // 5. Methodology Bento Cards Reveal (skip heavy stagger when reduced-motion is on)
+      if (!reducedMotion) {
+        gsap.from('.bento-card', {
+          y: lowPower ? 20 : 36,
+          scale: lowPower ? 1 : 0.97,
+          opacity: 0,
+          duration: lowPower ? 0.48 : 0.72,
+          stagger: lowPower ? 0.06 : 0.1,
+          ease: 'power3.out',
+          clearProps: 'transform',
+          scrollTrigger: { trigger: '#sec-method', start: 'top 84%', once: true },
+        });
+      }
 
       // 6. Fiery Gold Brush Divider Reveal in CTA
       const brushDivider = pageEl.querySelector('#cta-brush-divider');
-      if (brushDivider) {
+      if (brushDivider && !reducedMotion) {
         gsap.fromTo(
           brushDivider,
           { scaleX: 0, svgOrigin: '0 9' },
           {
             scaleX: 1,
-            duration: 1.15,
+            duration: lowPower ? 0.7 : 1.05,
             ease: 'power3.inOut',
-            scrollTrigger: { trigger: '#sec-join', start: 'top 80%', once: true },
+            scrollTrigger: { trigger: '#sec-join', start: 'top 85%', once: true },
           }
         );
       }
@@ -413,14 +421,15 @@ export const LandingPage: React.FC = () => {
 
   return (
     <ThemeShell enableIntro onIntroFinished={() => setIntroDone(true)}>
-      {/* Floating Scroll-Driven Historical Chronometer HUD (Bottom-Left) */}
+      {/* Floating Scroll-Driven Historical Chronometer HUD (Compact dial on mobile, full pill on sm+) */}
       <aside
         id="timeline-hud"
         onClick={handleHudClick}
-        className="no-print fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 surface-glass rounded-2xl p-2 sm:p-2.5 pr-3.5 sm:pr-4 flex items-center gap-3 shadow-2xl cursor-pointer select-none group"
+        className="no-print fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 surface-glass rounded-full sm:rounded-2xl p-1.5 sm:p-2.5 sm:pr-4 flex items-center gap-0 sm:gap-3 shadow-xl sm:shadow-2xl cursor-pointer select-none group"
         title="انقر للانتقال إلى الفصل التالي"
+        aria-label="الانتقال إلى القسم التالي"
       >
-        <div className="flex flex-col text-right min-w-[96px] sm:min-w-[116px]">
+        <div className="hidden sm:flex flex-col text-right min-w-[112px]">
           <div className="flex items-center justify-end gap-1.5">
             <span
               ref={hudRomanRef}
@@ -430,7 +439,7 @@ export const LandingPage: React.FC = () => {
               I
             </span>
             <span className="text-[#F59E0B]/50 text-xs">·</span>
-            <span ref={hudTitleRef} className="text-xs sm:text-[13px] font-extrabold text-main">
+            <span ref={hudTitleRef} className="text-[13px] font-extrabold text-main">
               البداية
             </span>
           </div>
@@ -445,7 +454,7 @@ export const LandingPage: React.FC = () => {
 
         <div
           dir="ltr"
-          className="relative w-11 h-11 sm:w-[52px] sm:h-[52px] shrink-0 flex items-center justify-center"
+          className="relative w-10 h-10 sm:w-[50px] sm:h-[50px] shrink-0 flex items-center justify-center"
         >
           <svg className="w-full h-full -rotate-90" viewBox="0 0 60 60" fill="none">
             <circle cx="30" cy="30" r="24" stroke="#F59E0B" strokeOpacity="0.2" strokeWidth="2.5" />
@@ -506,7 +515,7 @@ export const LandingPage: React.FC = () => {
           id="sec-start"
           data-roman="I"
           data-title="البداية"
-          className="relative min-h-[94vh] flex items-center pt-28 pb-16 sm:pt-32 sm:pb-24 px-4 sm:px-6 overflow-hidden"
+          className="relative lg:min-h-[92vh] flex items-center pt-24 pb-12 sm:pt-28 sm:pb-20 px-4 sm:px-6 overflow-hidden"
         >
           <div className="absolute inset-0 hero-ambient-glow pointer-events-none" />
           <canvas
@@ -523,24 +532,24 @@ export const LandingPage: React.FC = () => {
           >
             <div
               ref={bgMohamedRef}
-              className="hero-mono-white font-black tracking-[0.06em] text-[22vw] sm:text-[17vw] lg:text-[14.5vw] leading-[0.82] uppercase will-change-transform"
+              className="hero-mono-white font-black tracking-[0.06em] text-[22vw] sm:text-[17vw] lg:text-[14.5vw] leading-[0.82] uppercase"
             >
               MOHAMED
             </div>
             <div
               ref={bgSaidRef}
-              className="hero-mono-gold font-black tracking-[0.12em] text-[24vw] sm:text-[18.5vw] lg:text-[16vw] leading-[0.82] uppercase will-change-transform"
+              className="hero-mono-gold font-black tracking-[0.12em] text-[24vw] sm:text-[18.5vw] lg:text-[16vw] leading-[0.82] uppercase"
             >
               SAID
             </div>
           </div>
 
-          <div className="max-w-7xl mx-auto w-full relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+          <div className="max-w-7xl mx-auto w-full relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-8 items-center">
             {/* Right Column (RTL Primary): Headline, Bio, CTAs & Metrics */}
-            <div className="lg:col-span-6 space-y-6 sm:space-y-7 text-right order-2 lg:order-1">
-              <div className="hero-stagger inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full border border-[#F59E0B]/30 bg-[#F59E0B]/10">
+            <div className="lg:col-span-6 space-y-5 sm:space-y-6 text-center lg:text-right order-2 lg:order-1 flex flex-col items-center lg:items-start">
+              <div className="hero-stagger inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full border border-[#F59E0B]/30 bg-[#F59E0B]/10">
                 <span className="w-2 h-2 rounded-full bg-[#F59E0B] animate-pulse" />
-                <span className="text-xs sm:text-[13px] font-extrabold text-ember-adaptive">
+                <span className="text-[11px] sm:text-[13px] font-extrabold text-ember-adaptive">
                   المؤرخ في الدراسات الاجتماعية والتاريخ
                 </span>
                 <span
@@ -551,7 +560,7 @@ export const LandingPage: React.FC = () => {
                 </span>
               </div>
 
-              <h1 className="hero-stagger text-3xl sm:text-5xl xl:text-[3.4rem] font-black leading-[1.24] tracking-tight text-main">
+              <h1 className="hero-stagger text-[1.85rem] sm:text-5xl xl:text-[3.35rem] font-black leading-[1.24] tracking-tight text-main">
                 {tenant.hero_config.headline ? (
                   tenant.hero_config.headline
                 ) : (
@@ -568,11 +577,11 @@ export const LandingPage: React.FC = () => {
                 {heroBio}
               </p>
 
-              <div className="hero-stagger flex flex-wrap items-center gap-3.5 sm:gap-4 pt-1">
+              <div className="hero-stagger w-full sm:w-auto flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center justify-center lg:justify-start gap-3 sm:gap-4 pt-1">
                 {isAuthenticated ? (
                   <Link
                     to={isStaff ? '/teacher' : '/student'}
-                    className="magnetic-cta btn-ember px-7 py-3.5 sm:py-4 rounded-2xl inline-flex items-center gap-3 text-sm sm:text-base cursor-pointer"
+                    className="magnetic-cta btn-ember px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl inline-flex items-center justify-center gap-3 text-sm sm:text-base cursor-pointer"
                   >
                     <span>{isStaff ? 'الدخول إلى لوحة المعلم' : 'الدخول إلى كورساتي'}</span>
                     <ArrowLeft className="w-5 h-5" />
@@ -580,7 +589,7 @@ export const LandingPage: React.FC = () => {
                 ) : (
                   <Link
                     to="/register"
-                    className="magnetic-cta btn-ember px-7 py-3.5 sm:py-4 rounded-2xl inline-flex items-center gap-3 text-sm sm:text-base cursor-pointer"
+                    className="magnetic-cta btn-ember px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl inline-flex items-center justify-center gap-3 text-sm sm:text-base cursor-pointer"
                   >
                     <span>ابدأ رحلتك الدراسية الآن</span>
                     <ArrowLeft className="w-5 h-5" />
@@ -589,18 +598,18 @@ export const LandingPage: React.FC = () => {
 
                 <a
                   href="#sec-courses"
-                  className="magnetic-cta btn-outline-ember px-6 py-3.5 sm:py-4 rounded-2xl inline-flex items-center gap-2.5 text-sm sm:text-base cursor-pointer"
+                  className="magnetic-cta btn-outline-ember px-6 py-3.5 sm:py-4 rounded-2xl inline-flex items-center justify-center gap-2.5 text-sm sm:text-base cursor-pointer"
                 >
                   <span>استكشف الكورسات</span>
                   <PlayCircle className="w-4 h-4 text-[#F59E0B]" />
                 </a>
               </div>
 
-              <div className="hero-stagger grid grid-cols-3 gap-4 pt-6 border-t border-[#F59E0B]/20 max-w-lg tabular-nums">
-                <div>
+              <div className="hero-stagger w-full grid grid-cols-3 gap-2.5 sm:gap-4 pt-5 border-t border-[#F59E0B]/20 max-w-lg tabular-nums">
+                <div className="text-center lg:text-right">
                   <div
                     dir="ltr"
-                    className="font-mono text-xl sm:text-3xl font-bold text-ember-adaptive text-right"
+                    className="font-mono text-lg sm:text-3xl font-bold text-ember-adaptive text-center lg:text-right"
                   >
                     1ع – 2ث
                   </div>
@@ -608,10 +617,10 @@ export const LandingPage: React.FC = () => {
                     إعدادي وثانوي
                   </div>
                 </div>
-                <div className="border-r border-[#F59E0B]/20 pr-4">
+                <div className="border-r border-[#F59E0B]/20 pr-2.5 sm:pr-4 text-center lg:text-right">
                   <div
                     dir="ltr"
-                    className="font-mono text-xl sm:text-3xl font-bold text-ember-adaptive text-right"
+                    className="font-mono text-lg sm:text-3xl font-bold text-ember-adaptive text-center lg:text-right"
                   >
                     100%
                   </div>
@@ -619,10 +628,10 @@ export const LandingPage: React.FC = () => {
                     خرائط وسرد بصري
                   </div>
                 </div>
-                <div className="border-r border-[#F59E0B]/20 pr-4">
+                <div className="border-r border-[#F59E0B]/20 pr-2.5 sm:pr-4 text-center lg:text-right">
                   <div
                     dir="ltr"
-                    className="font-mono text-xl sm:text-3xl font-bold text-ember-adaptive text-right"
+                    className="font-mono text-lg sm:text-3xl font-bold text-ember-adaptive text-center lg:text-right"
                   >
                     {courses.length > 0 ? `+${courses.length}` : 'LIVE'}
                   </div>
@@ -635,16 +644,20 @@ export const LandingPage: React.FC = () => {
 
             {/* Left Column (RTL Secondary): Free-Standing Borderless Cutout Portrait + Floating Signature */}
             <div className="lg:col-span-6 flex flex-col items-center justify-center relative order-1 lg:order-2">
-              <div className="hero-portrait-reveal relative w-full max-w-[520px] flex flex-col items-center">
-                {/* Warm Fiery Ember Rim Halo Behind the Teacher's Shoulders */}
+              <div className="hero-portrait-reveal relative w-full max-w-[500px] flex flex-col items-center">
+                {/* Warm Fiery Ember Rim Halo Behind the Teacher's Shoulders (Zero-cost radial gradient) */}
                 <div
-                  className="pointer-events-none absolute top-10 sm:top-14 left-1/2 -translate-x-1/2 w-[280px] sm:w-[390px] h-[280px] sm:h-[390px] rounded-full bg-gradient-to-tr from-[#E6681A]/30 via-[#F59E0B]/22 to-[#FFE082]/15 blur-3xl"
+                  className="pointer-events-none absolute top-6 sm:top-12 left-1/2 -translate-x-1/2 w-[270px] sm:w-[410px] h-[270px] sm:h-[410px] rounded-full"
+                  style={{
+                    background:
+                      'radial-gradient(circle at center, rgba(245,158,11,0.28) 0%, rgba(230,104,26,0.13) 44%, transparent 70%)',
+                  }}
                   aria-hidden="true"
                 />
 
                 {/* Faint Antique Cartographic Ring Behind Silhouette */}
                 <svg
-                  className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 w-[310px] sm:w-[440px] h-[310px] sm:h-[440px] text-[#F59E0B] opacity-[0.14]"
+                  className="pointer-events-none absolute top-2 sm:top-4 left-1/2 -translate-x-1/2 w-[265px] sm:w-[430px] h-[265px] sm:h-[430px] text-[#F59E0B] opacity-[0.14]"
                   viewBox="0 0 240 240"
                   fill="none"
                   stroke="currentColor"
@@ -657,17 +670,20 @@ export const LandingPage: React.FC = () => {
                   <line x1="8" y1="120" x2="232" y2="120" strokeDasharray="3 8" strokeOpacity="0.4" />
                 </svg>
 
-                {/* Borderless Free-Standing Transparent Portrait */}
+                {/* Borderless Free-Standing Transparent Portrait (explicit dimensions -> CLS 0) */}
                 <img
                   src={portraitSrc}
                   alt={heroTeacherName}
+                  width={840}
+                  height={1000}
                   loading="eager"
+                  decoding="async"
                   fetchPriority="high"
-                  className="relative z-10 w-[290px] sm:w-[390px] lg:w-[445px] h-auto object-contain select-none pointer-events-none drop-shadow-[0_26px_42px_rgba(0,0,0,0.55)]"
+                  className="relative z-10 w-[230px] sm:w-[360px] lg:w-[435px] h-auto object-contain select-none pointer-events-none sm:drop-shadow-[0_24px_38px_rgba(0,0,0,0.5)]"
                 />
 
                 {/* Layered Animated Signature Lockup Floating Directly Below / Over Lower Fade */}
-                <div className="relative z-20 -mt-16 sm:-mt-20 flex flex-col items-center">
+                <div className="relative z-20 -mt-12 sm:-mt-16 lg:-mt-20 flex flex-col items-center max-w-full">
                   <ElmourakhSignatureLogo
                     size="hero"
                     subtitle={heroTeacherTitle}
@@ -675,17 +691,17 @@ export const LandingPage: React.FC = () => {
                   />
 
                   {/* Subtle Subject Pillars Strip */}
-                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] sm:text-xs font-extrabold">
-                    <span className="px-3 py-1 rounded-full bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-main">
+                  <div className="mt-3 sm:mt-4 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs font-extrabold">
+                    <span className="px-2.5 sm:px-3 py-1 rounded-full bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-main">
                       تاريخ
                     </span>
-                    <span className="px-3 py-1 rounded-full bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-main">
+                    <span className="px-2.5 sm:px-3 py-1 rounded-full bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-main">
                       جغرافيا
                     </span>
-                    <span className="px-3 py-1 rounded-full bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-main">
+                    <span className="px-2.5 sm:px-3 py-1 rounded-full bg-[#F59E0B]/10 border border-[#F59E0B]/25 text-main">
                       خرائط تفاعلية
                     </span>
-                    <span className="px-3 py-1 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/35 text-ember-adaptive">
+                    <span className="px-2.5 sm:px-3 py-1 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/35 text-ember-adaptive">
                       مراجعات نهائية
                     </span>
                   </div>
@@ -702,17 +718,17 @@ export const LandingPage: React.FC = () => {
           id="sec-method"
           data-roman="II"
           data-title="أسلوب السرد"
-          className="relative py-20 sm:py-28 px-4 sm:px-6"
+          className="relative py-14 sm:py-24 px-4 sm:px-6"
         >
           <div className="max-w-7xl mx-auto">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 sm:mb-14">
-              <div className="space-y-3">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 sm:gap-6 mb-8 sm:mb-14">
+              <div className="space-y-2.5 sm:space-y-3">
                 <div className="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full border border-[#F59E0B]/30 bg-[#F59E0B]/10">
-                  <span dir="ltr" className="font-mono text-xs font-bold text-ember-adaptive">
+                  <span dir="ltr" className="font-mono text-[11px] sm:text-xs font-bold text-ember-adaptive">
                     CHAPTER II · STORYTELLING
                   </span>
                 </div>
-                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-main">
+                <h2 className="text-2xl sm:text-4xl lg:text-5xl font-black text-main">
                   منهجية <span className="ember-gradient-text">السرد والخرائط</span>
                 </h2>
               </div>
@@ -722,8 +738,8 @@ export const LandingPage: React.FC = () => {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 sm:gap-6">
-              <article className="bento-card md:col-span-7 surface-card rounded-3xl p-7 sm:p-8 relative overflow-hidden">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6">
+              <article className="bento-card md:col-span-7 surface-card rounded-2xl sm:rounded-3xl p-5 sm:p-8 relative overflow-hidden">
                 <div className="flex items-start justify-between gap-4 mb-6">
                   <div className="w-12 h-12 rounded-2xl bg-[#F59E0B]/15 border border-[#F59E0B]/30 flex items-center justify-center text-ember-adaptive">
                     <BookOpen className="w-6 h-6" />
@@ -749,7 +765,7 @@ export const LandingPage: React.FC = () => {
                 </div>
               </article>
 
-              <article className="bento-card md:col-span-5 surface-card rounded-3xl p-7 sm:p-8 relative overflow-hidden">
+              <article className="bento-card md:col-span-5 surface-card rounded-2xl sm:rounded-3xl p-5 sm:p-8 relative overflow-hidden">
                 <div className="flex items-start justify-between gap-4 mb-6">
                   <div className="w-12 h-12 rounded-2xl bg-[#F59E0B]/15 border border-[#F59E0B]/30 flex items-center justify-center text-ember-adaptive">
                     <svg
@@ -782,7 +798,7 @@ export const LandingPage: React.FC = () => {
                 </p>
               </article>
 
-              <article className="bento-card md:col-span-5 surface-card rounded-3xl p-7 sm:p-8 relative overflow-hidden">
+              <article className="bento-card md:col-span-5 surface-card rounded-2xl sm:rounded-3xl p-5 sm:p-8 relative overflow-hidden">
                 <div className="flex items-start justify-between gap-4 mb-6">
                   <div className="w-12 h-12 rounded-2xl bg-[#F59E0B]/15 border border-[#F59E0B]/30 flex items-center justify-center text-ember-adaptive">
                     <svg
@@ -814,8 +830,8 @@ export const LandingPage: React.FC = () => {
                 </p>
               </article>
 
-              <article className="bento-card md:col-span-7 surface-card rounded-3xl p-7 sm:p-8 relative overflow-hidden">
-                <div className="flex items-start justify-between gap-4 mb-6">
+              <article className="bento-card md:col-span-7 surface-card rounded-2xl sm:rounded-3xl p-5 sm:p-8 relative overflow-hidden">
+                <div className="flex items-start justify-between gap-4 mb-5 sm:mb-6">
                   <div className="w-12 h-12 rounded-2xl bg-[#F59E0B]/15 border border-[#F59E0B]/30 flex items-center justify-center text-ember-adaptive">
                     <FileCheck2 className="w-6 h-6" />
                   </div>
@@ -851,16 +867,16 @@ export const LandingPage: React.FC = () => {
           id="sec-courses"
           data-roman="III"
           data-title="الصفوف الدراسية"
-          className="relative py-20 sm:py-28 px-4 sm:px-6"
+          className="relative py-14 sm:py-24 px-4 sm:px-6"
         >
           <div className="max-w-7xl mx-auto">
-            <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12 space-y-4">
+            <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-12 space-y-3 sm:space-y-4">
               <div className="inline-flex items-center gap-2.5 px-3.5 py-1 rounded-full border border-[#F59E0B]/30 bg-[#F59E0B]/10">
-                <span dir="ltr" className="font-mono text-xs font-bold text-ember-adaptive">
+                <span dir="ltr" className="font-mono text-[11px] sm:text-xs font-bold text-ember-adaptive">
                   CHAPTER III · ACADEMIC COURSES
                 </span>
               </div>
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-main">
+              <h2 className="text-2xl sm:text-4xl lg:text-5xl font-black text-main">
                 اختر <span className="ember-gradient-text">صفّك الدراسي</span>
               </h2>
               <p className="text-sub text-sm sm:text-base leading-relaxed font-medium">
@@ -870,9 +886,9 @@ export const LandingPage: React.FC = () => {
             </div>
 
             {/* Dynamic Grade, Education Type & Track Filters */}
-            <div className="surface-card rounded-2xl p-4 sm:p-5 mb-8 sm:mb-10 space-y-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-sub ml-1">
+            <div className="surface-card rounded-2xl p-3.5 sm:p-5 mb-7 sm:mb-10 space-y-3.5 sm:space-y-4">
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:overflow-visible">
+                <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-sub ml-1 shrink-0">
                   <Filter className="w-3.5 h-3.5 text-[#F59E0B]" />
                   <span>الصف الدراسي:</span>
                 </span>
@@ -882,7 +898,7 @@ export const LandingPage: React.FC = () => {
                     setGradeFilter('all');
                     setTrackFilter('all');
                   }}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                  className={`shrink-0 px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
                     gradeFilter === 'all'
                       ? 'btn-ember'
                       : 'border border-[#F59E0B]/25 text-sub hover:border-[#F59E0B]/60 hover:text-main'
@@ -898,7 +914,7 @@ export const LandingPage: React.FC = () => {
                       setGradeFilter(g.value);
                       if (!gradeSupportsTracks(g.value)) setTrackFilter('all');
                     }}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                    className={`shrink-0 px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
                       gradeFilter === g.value
                         ? 'btn-ember'
                         : 'border border-[#F59E0B]/25 text-sub hover:border-[#F59E0B]/60 hover:text-main'
@@ -1047,7 +1063,7 @@ export const LandingPage: React.FC = () => {
                   return (
                     <article
                       key={course.id}
-                      className={`course-card surface-card rounded-3xl p-6 flex flex-col justify-between relative overflow-hidden ${
+                      className={`course-card surface-card rounded-2xl sm:rounded-3xl p-5 sm:p-6 flex flex-col justify-between relative overflow-hidden ${
                         isFeatured ? 'ring-1 ring-[#F59E0B]/55' : ''
                       }`}
                     >
@@ -1088,6 +1104,7 @@ export const LandingPage: React.FC = () => {
                               src={course.thumbnail_url}
                               alt={course.title}
                               loading="lazy"
+                              decoding="async"
                               className="w-full h-full object-cover"
                             />
                             <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent pointer-events-none" />
@@ -1168,26 +1185,32 @@ export const LandingPage: React.FC = () => {
           id="sec-join"
           data-roman="IV"
           data-title="اصنع تاريخك"
-          className="relative pt-16 pb-20 sm:pt-24 sm:pb-24 px-4 sm:px-6"
+          className="relative pt-12 pb-24 sm:pt-20 sm:pb-24 px-4 sm:px-6"
         >
           <div className="max-w-5xl mx-auto">
-            <div className="surface-card relative rounded-[2rem] p-7 sm:p-12 md:p-16 overflow-hidden">
+            <div className="surface-card relative rounded-[1.75rem] sm:rounded-[2rem] p-6 sm:p-12 md:p-16 overflow-hidden">
               <span className="corner-bracket corner-tl" />
               <span className="corner-bracket corner-tr" />
               <span className="corner-bracket corner-bl" />
               <span className="corner-bracket corner-br" />
 
-              <div className="absolute -bottom-24 left-1/2 -translate-x-1/2 w-[540px] h-[220px] bg-gradient-to-r from-[#E6681A]/20 via-[#F59E0B]/20 to-[#F7B733]/15 blur-3xl rounded-full pointer-events-none" />
+              <div
+                className="absolute -bottom-24 left-1/2 -translate-x-1/2 w-[360px] sm:w-[560px] h-[200px] sm:h-[240px] rounded-full pointer-events-none"
+                style={{
+                  background:
+                    'radial-gradient(ellipse at center, rgba(245,158,11,0.22) 0%, rgba(230,104,26,0.1) 45%, transparent 72%)',
+                }}
+              />
 
-              <div className="relative z-10 space-y-8">
+              <div className="relative z-10 space-y-6 sm:space-y-8">
                 {/* ScrollTrigger-Animated Fiery Gold Brush Divider */}
-                <div dir="ltr" className="flex items-center gap-4">
-                  <span className="font-mono text-xs sm:text-sm font-bold tracking-[0.2em] text-ember-adaptive shrink-0">
+                <div dir="ltr" className="flex items-center gap-3 sm:gap-4">
+                  <span className="font-mono text-[10px] sm:text-sm font-bold tracking-[0.16em] sm:tracking-[0.2em] text-ember-adaptive shrink-0">
                     CHAPTER IV · MAKE HISTORY
                   </span>
                   <div className="flex-1 overflow-hidden">
                     <svg
-                      className="w-full h-5 block"
+                      className="w-full h-4 sm:h-5 block"
                       viewBox="0 0 400 18"
                       preserveAspectRatio="none"
                       fill="none"
@@ -1215,8 +1238,8 @@ export const LandingPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="text-right space-y-4 max-w-2xl">
-                  <h2 className="text-3xl sm:text-4xl md:text-5xl font-black text-main leading-tight">
+                <div className="text-center sm:text-right space-y-3 sm:space-y-4 max-w-2xl">
+                  <h2 className="text-2xl sm:text-4xl md:text-5xl font-black text-main leading-tight">
                     ابدأ رحلتك نحو
                     <span className="block ember-gradient-text mt-1">
                       الدرجة النهائية في الدراسات والتاريخ
@@ -1228,10 +1251,10 @@ export const LandingPage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3.5 sm:gap-4 pt-2">
+                <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 sm:gap-4 pt-1 sm:pt-2">
                   <Link
                     to={isAuthenticated ? (isStaff ? '/teacher' : '/student') : '/register'}
-                    className="magnetic-cta btn-ember px-8 py-4 rounded-2xl inline-flex items-center gap-3 text-sm sm:text-lg"
+                    className="magnetic-cta btn-ember px-7 sm:px-8 py-3.5 sm:py-4 rounded-2xl inline-flex items-center justify-center gap-3 text-sm sm:text-lg"
                   >
                     <span>
                       {isAuthenticated
@@ -1248,7 +1271,7 @@ export const LandingPage: React.FC = () => {
                       href={facebookUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="magnetic-cta btn-outline-ember px-6 py-4 rounded-2xl inline-flex items-center gap-2.5 text-sm sm:text-base"
+                      className="magnetic-cta btn-outline-ember px-6 py-3.5 sm:py-4 rounded-2xl inline-flex items-center justify-center gap-2.5 text-sm sm:text-base"
                     >
                       <span>صفحة فيسبوك الرسمية</span>
                     </a>
@@ -1258,7 +1281,7 @@ export const LandingPage: React.FC = () => {
             </div>
 
             {/* Signature Footer */}
-            <footer className="mt-14 pt-8 border-t border-[#F59E0B]/20 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <footer className="mt-12 sm:mt-14 pt-8 pb-6 sm:pb-0 border-t border-[#F59E0B]/20 flex flex-col sm:flex-row items-center justify-between gap-6">
               <ElmourakhSignatureLogo size="footer" subtitle={heroTeacherTitle} />
 
               <div className="text-center sm:text-left space-y-1.5">

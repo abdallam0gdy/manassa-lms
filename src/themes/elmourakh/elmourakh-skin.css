@@ -125,10 +125,17 @@ html[data-theme-skin="elmourakh"] .cartography-bg {
 
 html[data-theme-skin="elmourakh"] .surface-glass {
   background-color: var(--bg-glass);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--ember-line);
-  transition: background-color 0.4s ease, border-color 0.35s ease;
+  transition: background-color 0.35s ease, border-color 0.3s ease;
+}
+
+@media (max-width: 767px) {
+  html[data-theme-skin="elmourakh"] .surface-glass {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
 }
 
 html[data-theme-skin="elmourakh"] .surface-card {
@@ -346,7 +353,6 @@ html.dark .sig-en-said .sig-en-char,
 .sig-en-char {
   display: inline-block;
   padding: 0 0.025em;
-  will-change: transform, opacity, clip-path, filter;
 }
 
 .sig-spark {
@@ -470,21 +476,39 @@ html.dark .sig-sheen-beam,
   will-change: transform, opacity;
 }
 
-/* Scale Presets */
+/* Scale Presets — guaranteed zero horizontal overflow even on 320px phones */
 .sig-size-intro {
-  --sig-scale: clamp(10.5px, 2.75vw, 19px);
+  --sig-scale: clamp(8.5px, 2.55vw, 18.5px);
 }
 .sig-size-hero {
-  --sig-scale: clamp(10px, 2.35vw, 15.5px);
+  --sig-scale: clamp(8.2px, 2.35vw, 15px);
 }
 .sig-size-nav {
-  --sig-scale: 4.4px;
+  --sig-scale: clamp(3.6px, 1.05vw, 4.4px);
 }
 .sig-size-sidebar {
   --sig-scale: 4.1px;
 }
 .sig-size-footer {
-  --sig-scale: 6.4px;
+  --sig-scale: clamp(5.2px, 1.55vw, 6.4px);
+}
+
+/* Lighter compositor layers on mobile / low-RAM Android devices */
+@media (max-width: 767px) {
+  .sig-ar-mohamed,
+  .sig-ar-said,
+  .sig-en-said,
+  html.dark .sig-ar-said,
+  html.dark .sig-en-said {
+    filter: none !important;
+  }
+
+  .sig-ar-mohamed,
+  .sig-ar-said,
+  .sig-brush-dot,
+  .sig-subtitle-text {
+    will-change: auto;
+  }
 }
 
 .sig-size-nav .sig-bottom-row,
@@ -648,26 +672,50 @@ html[data-theme-skin="elmourakh"] .btn-outline-ember:hover {
 }
 
 html[data-theme-skin="elmourakh"] .course-card {
-  will-change: transform;
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.35s ease,
-    box-shadow 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  contain: layout style;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s ease,
+    box-shadow 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-html[data-theme-skin="elmourakh"] .course-card:hover {
-  transform: translateY(-8px);
-  border-color: var(--ember-mid) !important;
-  box-shadow: 0 30px 64px -22px rgba(245, 158, 11, 0.28) !important;
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme-skin="elmourakh"] .course-card:hover {
+    transform: translateY(-6px);
+    border-color: var(--ember-mid) !important;
+    box-shadow: 0 26px 56px -20px rgba(245, 158, 11, 0.28) !important;
+  }
+
+  html[data-theme-skin="elmourakh"] .course-card:hover .map-watermark {
+    transform: rotate(24deg) scale(1.06);
+    opacity: 0.14;
+  }
 }
 
 html[data-theme-skin="elmourakh"] .map-watermark {
-  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
-  will-change: transform, opacity;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
 }
 
-html[data-theme-skin="elmourakh"] .course-card:hover .map-watermark {
-  transform: rotate(28deg) scale(1.08);
-  opacity: 0.15;
+/* Clean hidden scrollbar for mobile horizontal filter strips */
+html[data-theme-skin="elmourakh"] .no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+html[data-theme-skin="elmourakh"] .no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme-skin="elmourakh"] *,
+  html[data-theme-skin="elmourakh"] *::before,
+  html[data-theme-skin="elmourakh"] *::after {
+    scroll-behavior: auto !important;
+  }
+
+  .elmourakh-loader-ring,
+  .elmourakh-loader-pulse {
+    animation: none !important;
+  }
 }
 
 /* Ensure crisp dark-on-amber contrast on filled brand-primary buttons inside elmourakh */

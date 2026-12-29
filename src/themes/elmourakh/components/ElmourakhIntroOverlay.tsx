@@ -4,12 +4,14 @@ import { ElmourakhSignatureLogo } from '@/themes/elmourakh/components/ElmourakhS
 import {
   buildSignatureRevealTimeline,
   createEmberParticleSystem,
+  prefersReducedMotion,
 } from '@/themes/elmourakh/utils/signatureTimeline';
 
 const INTRO_SESSION_KEY = 'elmourakh_intro_played';
 
 export function hasPlayedElmourakhIntro(): boolean {
   if (typeof window === 'undefined') return true;
+  if (prefersReducedMotion()) return true;
   if ((window as Window & { __elmourakhIntroPlayed?: boolean }).__elmourakhIntroPlayed) {
     return true;
   }
@@ -65,12 +67,17 @@ export const ElmourakhIntroOverlay: React.FC<ElmourakhIntroOverlayProps> = ({
 
   useEffect(() => {
     if (!visible) return;
+    if (prefersReducedMotion()) {
+      markElmourakhIntroPlayed();
+      onCompleteRef.current();
+      return;
+    }
     const overlay = overlayRef.current;
     const lockup = lockupRef.current;
     if (!overlay || !lockup) return;
 
     let cancelled = false;
-    const embers = createEmberParticleSystem(canvasRef.current, 24);
+    const embers = createEmberParticleSystem(canvasRef.current, 14);
     let ctx: gsap.Context | null = null;
 
     const launch = () => {
@@ -101,13 +108,13 @@ export const ElmourakhIntroOverlay: React.FC<ElmourakhIntroOverlayProps> = ({
         tl.addLabel('reveal');
 
         if (bloomRef.current) {
-          tl.to(bloomRef.current, { opacity: 1, scale: 1, duration: 1.05, ease: 'power2.out' }, 'reveal');
+          tl.to(bloomRef.current, { opacity: 1, scale: 1, duration: 0.85, ease: 'power2.out' }, 'reveal');
         }
         if (calibrationRef.current) {
-          tl.to(calibrationRef.current, { opacity: 1, y: 0, duration: 0.4, ease: 'power2.out' }, 'reveal+=0.05');
+          tl.to(calibrationRef.current, { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out' }, 'reveal+=0.05');
         }
         if (progressBarRef.current) {
-          tl.to(progressBarRef.current, { scaleX: 1, duration: 2.35, ease: 'power2.inOut' }, 'reveal+=0.05');
+          tl.to(progressBarRef.current, { scaleX: 1, duration: 1.9, ease: 'power2.inOut' }, 'reveal+=0.05');
         }
 
         const proxy = { val: 0 };
@@ -115,7 +122,7 @@ export const ElmourakhIntroOverlay: React.FC<ElmourakhIntroOverlayProps> = ({
           proxy,
           {
             val: 100,
-            duration: 2.35,
+            duration: 1.9,
             ease: 'power2.inOut',
             onUpdate: () => {
               const p = Math.round(proxy.val);
@@ -140,20 +147,20 @@ export const ElmourakhIntroOverlay: React.FC<ElmourakhIntroOverlayProps> = ({
         );
 
         const sigTl = buildSignatureRevealTimeline(lockup);
-        tl.add(sigTl, 'reveal+=0.06');
+        tl.add(sigTl, 'reveal+=0.05');
 
         const exitTargets = [logoWrapRef.current, calibrationRef.current, bloomRef.current].filter(
           Boolean
         );
         tl.to(
           exitTargets,
-          { y: -24, scale: 0.96, opacity: 0, duration: 0.42, ease: 'power3.in' },
-          'reveal+=2.82'
+          { y: -20, scale: 0.96, opacity: 0, duration: 0.36, ease: 'power3.in' },
+          'reveal+=2.22'
         );
         tl.to(
           overlay,
-          { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.65, ease: 'power4.inOut' },
-          'reveal+=2.92'
+          { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.56, ease: 'power4.inOut' },
+          'reveal+=2.32'
         );
 
         masterTlRef.current = tl;
@@ -238,10 +245,14 @@ export const ElmourakhIntroOverlay: React.FC<ElmourakhIntroOverlayProps> = ({
         />
       </svg>
 
-      {/* Pulsing Warm Ember Backlight */}
+      {/* Pulsing Warm Ember Backlight (Zero-cost CSS radial gradient — no GPU blur-3xl pass) */}
       <div
         ref={bloomRef}
-        className="absolute w-[340px] sm:w-[540px] h-[180px] sm:h-[240px] rounded-full bg-gradient-to-r from-[#E6681A]/25 via-[#F59E0B]/20 to-[#F7B733]/15 blur-3xl pointer-events-none opacity-0"
+        className="absolute w-[340px] sm:w-[560px] h-[200px] sm:h-[280px] rounded-full pointer-events-none opacity-0"
+        style={{
+          background:
+            'radial-gradient(ellipse at center, rgba(245,158,11,0.26) 0%, rgba(230,104,26,0.12) 42%, transparent 72%)',
+        }}
       />
 
       {/* Real Crisp Typography Signature Lockup */}
