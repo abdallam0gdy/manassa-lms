@@ -6,10 +6,12 @@ import {
   Minimize,
   Pause,
   Play,
+  RefreshCw,
   RotateCcw,
   RotateCw,
   Settings2,
   Shield,
+  ShieldAlert,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -30,9 +32,39 @@ interface YTPlayerInstance {
   setPlaybackRate: (rate: number) => void;
   getAvailableQualityLevels?: () => string[];
   setPlaybackQuality?: (quality: string) => void;
+  unloadModule?: (module: string) => void;
+  setOption?: (module: string, option: string, value: unknown) => void;
   getIframe?: () => HTMLIFrameElement;
   destroy: () => void;
 }
+
+function stripYouTubeCaptions(target: YTPlayerInstance): void {
+  try {
+    target.unloadModule?.('captions');
+    target.unloadModule?.('cc');
+    target.setOption?.('captions', 'track', {});
+  } catch {
+    // Ignore when captions module is absent
+  }
+}
+
+/**
+ * 11 curated safe zones including 3 inner central Anti-Zoom / Anti-Crop zones so
+ * cropping or zooming a screen recording can never hide the student's identity.
+ */
+const WATERMARK_ZONES: ReadonlyArray<{ top: number; left: number }> = [
+  { top: 10, left: 8 },   // Top-left corner
+  { top: 12, left: 48 },  // Top-right area
+  { top: 14, left: 28 },  // Top-center
+  { top: 30, left: 10 },  // Mid-left edge
+  { top: 32, left: 46 },  // Mid-right edge
+  { top: 38, left: 28 },  // Inner Anti-Zoom Center A
+  { top: 46, left: 36 },  // Inner Anti-Zoom Center B
+  { top: 44, left: 18 },  // Inner Anti-Zoom Center C
+  { top: 60, left: 10 },  // Lower-left
+  { top: 62, left: 44 },  // Lower-right
+  { top: 56, left: 28 },  // Lower-center
+];
 
 interface YTNamespace {
   Player: new (
@@ -160,6 +192,11 @@ export interface SmartVideoPlayerProps {
   videoId: string;
   watermarkText: string;
   initialStartSeconds?: number;
+  isBlocked?: boolean;
+  isPrintScreenShielded?: boolean;
+  enforceDomIntegrity?: boolean;
+  blockReason?: string | null;
+  onRetryUnblock?: () => void;
   onFirstPlay?: () => void;
   onProgressHeartbeat?: (payload: VideoProgressHeartbeatPayload) => void;
 }
@@ -169,10 +206,18 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
   videoId,
   watermarkText,
   initialStartSeconds = 0,
+  isBlocked = false,
+  isPrintScreenShielded = false,
+  enforceDomIntegrity = true,
+  blockReason = null,
+  onRetryUnblock,
   onFirstPlay,
   onProgressHeartbeat,
 }) => {
   const wrapperRef = useRef<VendorFullscreenElement | null>(null);
+  const shieldRef = useRef<HTMLDivElement | null>(null);
+  const primaryWatermarkRef = useRef<HTMLDivElement | null>(null);
+  const ghostWatermarkRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<YTPlayerInstance | null>(null);
   const hasTriggeredPlayRef = useRef<boolean>(false);
   const onFirstPlayRef = useRef<(() => void) | undefined>(onFirstPlay);
@@ -189,6 +234,7 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
   const hideControlsTimerRef = useRef<number | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
   const resumeBannerTimerRef = useRef<number | null>(null);
+  const topTitleMaskTimerRef = useRef<number | null>(null);
 
   const reactId = useId().replace(/:/g, '');
   const containerDomId = `yt-smart-player-${reactId}`;
@@ -197,6 +243,8 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
   const [isPlaying, setIsPlaying] = useState(false);
   const [isEnded, setIsEnded] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
+  const [topTitleMaskActive, setTopTitleMaskActive] = useState(true);
+  const [domTamperReason, setDomTamperReason] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(100);
@@ -291,26 +339,33 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
     }
   }, [isPlaying, isEnded, showSpeedMenu, showQualityMenu, scheduleControlsAutoHide]);
 
-  // Dynamic Moving Watermark (random safe % coordinates every 5-8s; stays strictly inside outer wrapper!)
-  const [watermarkPos, setWatermarkPos] = useState<{ top: number; left: number }>({
-    top: 16,
-    left: 14,
+  // 11-Zone Anti-Zoom / Anti-Crop Dynamic Watermark (repositions every 4s with 32%-50% opacity + opposite ghost mark)
+  const [watermarkState, setWatermarkState] = useState<{
+    zoneIdx: number;
+    opacity: number;
+  }>({
+    zoneIdx: 5,
+    opacity: 0.42,
   });
 
   useEffect(() => {
-    let timeoutId: number;
-    const moveWatermark = () => {
-      // Safe bounds keep the watermark clear of controls bar & right edge even on narrow phones
-      const nextTop = Math.floor(10 + Math.random() * 56); // 10% - 66%
-      const nextLeft = Math.floor(6 + Math.random() * 48); // 6% - 54%
-      setWatermarkPos({ top: nextTop, left: nextLeft });
-      const nextIntervalMs = Math.floor(5000 + Math.random() * 3000); // 5-8 seconds
-      timeoutId = window.setTimeout(moveWatermark, nextIntervalMs);
-    };
+    const intervalId = window.setInterval(() => {
+      setWatermarkState((prev) => {
+        let nextIdx = Math.floor(Math.random() * WATERMARK_ZONES.length);
+        if (nextIdx === prev.zoneIdx) {
+          nextIdx = (nextIdx + 3) % WATERMARK_ZONES.length;
+        }
+        const nextOpacity = Number((0.32 + Math.random() * 0.18).toFixed(2)); // 32% - 50%
+        return { zoneIdx: nextIdx, opacity: nextOpacity };
+      });
+    }, 4000);
 
-    timeoutId = window.setTimeout(moveWatermark, 5500);
-    return () => window.clearTimeout(timeoutId);
+    return () => window.clearInterval(intervalId);
   }, []);
+
+  const watermarkPos = WATERMARK_ZONES[watermarkState.zoneIdx] || WATERMARK_ZONES[0];
+  const ghostWatermarkPos =
+    WATERMARK_ZONES[(watermarkState.zoneIdx + 5) % WATERMARK_ZONES.length] || WATERMARK_ZONES[1];
 
   // Native Fullscreen listener (standard + WebKit Safari) on outer wrapper container
   useEffect(() => {
@@ -348,8 +403,109 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
       if (hideControlsTimerRef.current) window.clearTimeout(hideControlsTimerRef.current);
       if (feedbackTimerRef.current) window.clearTimeout(feedbackTimerRef.current);
       if (resumeBannerTimerRef.current) window.clearTimeout(resumeBannerTimerRef.current);
+      if (topTitleMaskTimerRef.current) window.clearTimeout(topTitleMaskTimerRef.current);
     };
   }, []);
+
+  // Mask YouTube's brief top title + share-icon flash for 3.8s every time playback starts or resumes
+  useEffect(() => {
+    if (topTitleMaskTimerRef.current) {
+      window.clearTimeout(topTitleMaskTimerRef.current);
+      topTitleMaskTimerRef.current = null;
+    }
+    if (isPlaying) {
+      setTopTitleMaskActive(true);
+      topTitleMaskTimerRef.current = window.setTimeout(() => {
+        setTopTitleMaskActive(false);
+      }, 3800);
+    } else {
+      setTopTitleMaskActive(true);
+    }
+  }, [isPlaying, videoId]);
+
+  const effectiveBlocked = isBlocked || Boolean(domTamperReason);
+
+  // DOM Tampering Protection (MutationObserver + Computed Style Integrity Guard):
+  // Immediately locks player if extensions (e.g. uBlock Element Zapper / Stylus) remove or hide watermark/shield!
+  useEffect(() => {
+    if (!enforceDomIntegrity || effectiveBlocked) return;
+    const wrapper = wrapperRef.current;
+    if (!wrapper || typeof MutationObserver === 'undefined') return;
+
+    const verifyIntegrity = () => {
+      const wm = primaryWatermarkRef.current;
+      const ghost = ghostWatermarkRef.current;
+      const shield = shieldRef.current;
+
+      // Primary watermark must remain connected and visibly rendered
+      if (!wm || !wrapper.contains(wm)) {
+        setDomTamperReason(
+          'تم رصد إزالة العلامة المائية بواسطة إضافة خارجية أو تعديل الصفحة — يرجى تعطيل إضافات حجب العناصر لإعادة التشغيل.'
+        );
+        return;
+      }
+
+      const wmStyle = window.getComputedStyle(wm);
+      const wmOpacity = parseFloat(wmStyle.opacity || '0');
+      const wmRect = wm.getBoundingClientRect();
+      if (
+        wmStyle.display === 'none' ||
+        wmStyle.visibility === 'hidden' ||
+        wmOpacity < 0.2 ||
+        wmRect.width < 20 ||
+        wmRect.height < 10
+      ) {
+        setDomTamperReason(
+          'تم رصد محاولة إخفاء العلامة المائية — يرجى تعطيل أي إضافة تعدّل مظهر الصفحة لاستكمال المشاهدة.'
+        );
+        return;
+      }
+
+      if (ghost && !wrapper.contains(ghost)) {
+        setDomTamperReason('تم رصد تعديل غير مصرح به على طبقة الحماية.');
+        return;
+      }
+
+      // On YouTube provider, ensure the transparent Glass Shield stays intact over the iframe
+      if (videoProvider === 'youtube') {
+        if (!shield || !wrapper.contains(shield)) {
+          setDomTamperReason(
+            'تم رصد إزالة طبقة حماية المشغل — يرجى تعطيل إضافات المتصفح وإعادة المحاولة.'
+          );
+          return;
+        }
+        const shStyle = window.getComputedStyle(shield);
+        if (
+          shStyle.display === 'none' ||
+          shStyle.visibility === 'hidden' ||
+          shStyle.pointerEvents === 'none'
+        ) {
+          setDomTamperReason(
+            'تم رصد تعطيل طبقة حماية المشغل — يرجى تعطيل إضافات المتصفح وإعادة المحاولة.'
+          );
+        }
+      }
+    };
+
+    const observer = new MutationObserver(() => {
+      verifyIntegrity();
+    });
+
+    observer.observe(wrapper, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['style', 'class', 'hidden'],
+    });
+
+    // Periodic computed-style check catches external stylesheets (e.g. Stylus / uBlock cosmetic CSS rules)
+    const cssCheckTimer = window.setInterval(verifyIntegrity, 2000);
+
+    return () => {
+      observer.disconnect();
+      window.clearInterval(cssCheckTimer);
+    };
+  }, [enforceDomIntegrity, effectiveBlocked, videoProvider, videoId]);
 
   // Reset play tracker & watch session token when lesson videoId changes
   useEffect(() => {
@@ -363,9 +519,24 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [videoId]);
 
-  // Initialize YouTube IFrame Player API
+  // Initialize YouTube IFrame Player API (immediately tears down iframe if DevTools or DOM tampering locks player)
   useEffect(() => {
     if (videoProvider !== 'youtube') return;
+
+    if (effectiveBlocked) {
+      if (playerRef.current) {
+        try {
+          playerRef.current.pauseVideo();
+          playerRef.current.destroy();
+        } catch {
+          // Ignore destroy errors
+        }
+        playerRef.current = null;
+      }
+      setIsPlaying(false);
+      setReady(false);
+      return;
+    }
 
     let cancelled = false;
     setReady(false);
@@ -396,6 +567,7 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
           controls: 0,
           disablekb: 1,
           fs: 0,
+          cc_load_policy: 0,
           iv_load_policy: 3,
           playsinline: 1,
           enablejsapi: 1,
@@ -406,12 +578,15 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
           onReady: (event) => {
             if (cancelled) return;
             playerRef.current = event.target;
-            // Prevent keyboard focus from entering raw YouTube iframe
+            // Strip YouTube captions/subtitles programmatically so transcripts cannot be copied
+            stripYouTubeCaptions(event.target);
+            // Prevent keyboard focus & Picture-in-Picture from entering raw YouTube iframe
             try {
               const iframeEl = event.target.getIframe?.();
               if (iframeEl) {
                 iframeEl.setAttribute('tabindex', '-1');
                 iframeEl.setAttribute('playsinline', '1');
+                iframeEl.setAttribute('disablepictureinpicture', 'true');
               }
             } catch {
               // Ignore
@@ -449,6 +624,7 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
           },
           onStateChange: (event) => {
             if (cancelled) return;
+            stripYouTubeCaptions(event.target);
             const state = event.data;
             if (state === YT.PlayerState.PLAYING) {
               setIsPlaying(true);
@@ -494,7 +670,7 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
         playerRef.current = null;
       }
     };
-  }, [videoProvider, videoId, containerDomId, flushProgressHeartbeat]);
+  }, [videoProvider, videoId, containerDomId, flushProgressHeartbeat, effectiveBlocked]);
 
   // Poll current playback time smoothly & collect genuine non-skipped 10-second watched buckets
   useEffect(() => {
@@ -532,6 +708,14 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
 
     const handleVisibility = () => {
       if (document.visibilityState === 'hidden') {
+        // Pause playback when tab goes hidden to prevent background watch-percentage farming
+        if (isPlayingRef.current && playerRef.current) {
+          try {
+            playerRef.current.pauseVideo();
+          } catch {
+            // Ignore
+          }
+        }
         flushProgressHeartbeat('pause');
       }
     };
@@ -722,6 +906,40 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
     ? 'w-full h-full rounded-none border-0'
     : 'relative w-full aspect-video rounded-2xl ring-1 ring-black/10 dark:ring-white/10';
 
+  // Graceful Security Lockdown Overlay (detaches video iframe on DevTools OR DOM/Watermark tampering)
+  if (effectiveBlocked) {
+    return (
+      <div
+        ref={wrapperRef}
+        onContextMenu={(e) => e.preventDefault()}
+        className={`no-print ${wrapperSizeClass} overflow-hidden bg-zinc-950 shadow-2xl select-none flex flex-col items-center justify-center p-6 sm:p-10 text-center text-white border border-amber-500/30`}
+      >
+        <div className="w-16 h-16 rounded-2xl bg-amber-500/15 text-amber-400 ring-1 ring-inset ring-amber-500/30 flex items-center justify-center mb-4">
+          <ShieldAlert className="w-8 h-8" />
+        </div>
+        <h4 className="text-base sm:text-lg font-extrabold text-white">
+          تم إيقاف التشغيل مؤقتاً لحماية المحاضرة
+        </h4>
+        <p className="text-xs sm:text-sm text-zinc-300 max-w-md mt-2 leading-relaxed">
+          {domTamperReason ||
+            blockReason ||
+            'يرجى إغلاق أدوات المطورين (DevTools) ثم الضغط على زر استكمال المشاهدة.'}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setDomTamperReason(null);
+            onRetryUnblock?.();
+          }}
+          className="mt-5 inline-flex items-center gap-2 px-6 h-11 rounded-full bg-brand-primary text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-brand-primary/25 hover:opacity-95 transition-opacity"
+        >
+          <RefreshCw className="w-4 h-4" />
+          <span>تحقق واستكمال المشاهدة</span>
+        </button>
+      </div>
+    );
+  }
+
   // Pluggable Bunny Stream Adapter
   if (videoProvider === 'bunny') {
     const isDirectBunnyEmbedUrl =
@@ -739,7 +957,7 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
         ref={wrapperRef}
         onContextMenu={(e) => e.preventDefault()}
         style={{ WebkitTouchCallout: 'none' }}
-        className={`${wrapperSizeClass} overflow-hidden bg-slate-950 shadow-2xl select-none`}
+        className={`no-print ${wrapperSizeClass} overflow-hidden bg-slate-950 shadow-2xl select-none`}
       >
         {bunnyEmbedSrc ? (
           <iframe
@@ -769,10 +987,28 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
           </div>
         )}
 
-        {/* Dynamic Moving Watermark (persists inside outer container in fullscreen!) */}
+        {/* Primary 11-Zone Anti-Zoom / Anti-Crop Moving Watermark (persists in fullscreen!) */}
         <div
-          style={{ top: `${watermarkPos.top}%`, left: `${watermarkPos.left}%` }}
-          className="pointer-events-none select-none absolute z-30 max-w-[82%] truncate px-3 py-1 rounded-lg bg-slate-950/35 text-white/55 text-xs sm:text-sm font-bold tracking-wide backdrop-blur-[1px] transition-all duration-1000 ease-in-out"
+          ref={primaryWatermarkRef}
+          style={{
+            top: `${watermarkPos.top}%`,
+            left: `${watermarkPos.left}%`,
+            opacity: watermarkState.opacity,
+          }}
+          className="pointer-events-none select-none absolute z-30 max-w-[82%] truncate px-3 py-1 rounded-lg bg-slate-950/40 text-white text-xs sm:text-sm font-extrabold tracking-wide border border-white/15 backdrop-blur-[1px] transition-all duration-700 ease-in-out"
+        >
+          {watermarkText}
+        </div>
+
+        {/* Secondary Opposite-Zone Ghost Watermark */}
+        <div
+          ref={ghostWatermarkRef}
+          style={{
+            top: `${ghostWatermarkPos.top}%`,
+            left: `${ghostWatermarkPos.left}%`,
+            opacity: Number((watermarkState.opacity * 0.5).toFixed(2)),
+          }}
+          className="pointer-events-none select-none absolute z-[29] max-w-[70%] truncate px-2.5 py-0.5 rounded-md text-white text-[10px] sm:text-xs font-bold tracking-wider drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] transition-all duration-700 ease-in-out"
         >
           {watermarkText}
         </div>
@@ -801,7 +1037,7 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
         setShowQualityMenu(false);
       }}
       style={{ WebkitTouchCallout: 'none' }}
-      className={`${wrapperSizeClass} overflow-hidden bg-black shadow-2xl select-none focus:outline-none`}
+      className={`no-print ${wrapperSizeClass} overflow-hidden bg-black shadow-2xl select-none focus:outline-none`}
     >
       {/* Underlying YouTube IFrame Container (pointer-events-none blocks all raw YouTube hover/click/right-click UI) */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden flex items-center justify-center">
@@ -816,15 +1052,42 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
         </div>
       </div>
 
-      {/* Transparent Interaction Shield (Blocks right-click, long-press menu & link copying on desktop & touch) */}
+      {/* Top Title/Share Flash Mask (hides YouTube's brief title & share icons for first 3.8s on every play/resume) */}
       <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-x-0 top-0 h-20 z-[15] bg-gradient-to-b from-black via-black/95 to-transparent transition-opacity duration-500 ${
+          topTitleMaskActive ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+
+      {/* Momentary PrintScreen Key Blackout Shield */}
+      {isPrintScreenShielded && (
+        <div className="absolute inset-0 z-50 bg-black flex flex-col items-center justify-center gap-2 text-white text-center px-6">
+          <ShieldAlert className="w-10 h-10 text-amber-400" />
+          <p className="text-sm sm:text-base font-extrabold">التقاط الشاشة غير مسموح به لحماية المحتوى</p>
+        </div>
+      )}
+
+      {/* Transparent Glass Interaction Shield (Blocks right-click, drag, copy & handles double-click +/-10s or fullscreen) */}
+      <div
+        ref={shieldRef}
         onPointerUp={handleShieldPointerUp}
         onDoubleClick={(e) => {
           e.stopPropagation();
-          void toggleFullscreen();
+          const rect = e.currentTarget.getBoundingClientRect();
+          const relX = (e.clientX - rect.left) / Math.max(rect.width, 1);
+          if (relX < 0.32) {
+            seekByOffset(-10);
+          } else if (relX > 0.68) {
+            seekByOffset(10);
+          } else {
+            void toggleFullscreen();
+          }
         }}
         onContextMenu={(e) => e.preventDefault()}
-        className="absolute inset-0 z-10 cursor-pointer touch-manipulation"
+        onDragStart={(e) => e.preventDefault()}
+        onCopy={(e) => e.preventDefault()}
+        className="absolute inset-0 z-10 cursor-pointer touch-manipulation select-none"
         aria-label="منطقة تشغيل الفيديو المحمية"
       />
 
@@ -844,10 +1107,28 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
         </div>
       )}
 
-      {/* Dynamic Moving Watermark (ALWAYS inside outer wrapper so it remains visible & moving in Fullscreen!) */}
+      {/* Primary 11-Zone Anti-Zoom / Anti-Crop Moving Watermark (ALWAYS visible & moving inside Fullscreen!) */}
       <div
-        style={{ top: `${watermarkPos.top}%`, left: `${watermarkPos.left}%` }}
-        className="pointer-events-none select-none absolute z-[25] max-w-[82%] truncate px-3 py-1 rounded-lg bg-black/35 text-white/55 text-xs sm:text-sm font-extrabold tracking-wide border border-white/10 transition-all duration-1000 ease-in-out"
+        ref={primaryWatermarkRef}
+        style={{
+          top: `${watermarkPos.top}%`,
+          left: `${watermarkPos.left}%`,
+          opacity: watermarkState.opacity,
+        }}
+        className="pointer-events-none select-none absolute z-[25] max-w-[82%] truncate px-3 py-1 rounded-lg bg-black/40 text-white text-xs sm:text-sm font-extrabold tracking-wide border border-white/15 backdrop-blur-[1px] transition-all duration-700 ease-in-out"
+      >
+        {watermarkText}
+      </div>
+
+      {/* Secondary Opposite-Zone Ghost Watermark (prevents hiding identity by masking one corner) */}
+      <div
+        ref={ghostWatermarkRef}
+        style={{
+          top: `${ghostWatermarkPos.top}%`,
+          left: `${ghostWatermarkPos.left}%`,
+          opacity: Number((watermarkState.opacity * 0.5).toFixed(2)),
+        }}
+        className="pointer-events-none select-none absolute z-[24] max-w-[70%] truncate px-2.5 py-0.5 rounded-md text-white text-[10px] sm:text-xs font-bold tracking-wider drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] transition-all duration-700 ease-in-out"
       >
         {watermarkText}
       </div>
@@ -886,15 +1167,17 @@ export const SmartVideoPlayer: React.FC<SmartVideoPlayerProps> = ({
         </div>
       )}
 
-      {/* Center Play / Loading Overlay */}
+      {/* Center Play / Loading Overlay (opaque edge masks hide YouTube title & "More videos" when paused!) */}
       {!isEnded && (!ready || isBuffering || !isPlaying) && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/35">
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/55 backdrop-blur-[2px]">
+          <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black via-black/90 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black via-black/95 to-transparent" />
           {!ready || isBuffering ? (
-            <div className="w-16 h-16 rounded-full bg-slate-900/85 text-white flex items-center justify-center shadow-xl">
+            <div className="relative z-10 w-16 h-16 rounded-full bg-slate-900/90 text-white flex items-center justify-center shadow-xl">
               <Loader2 className="w-8 h-8 animate-spin text-brand-primary" />
             </div>
           ) : (
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-brand-primary/95 text-white flex items-center justify-center shadow-2xl ring-4 ring-white/20">
+            <div className="relative z-10 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-brand-primary/95 text-white flex items-center justify-center shadow-2xl ring-4 ring-white/20">
               <Play className="w-8 h-8 sm:w-9 sm:h-9 fill-current ml-1" />
             </div>
           )}

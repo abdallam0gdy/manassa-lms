@@ -48,6 +48,7 @@ import {
 import { ProtectedPdfViewerModal } from '@/modules/courses/components/ProtectedPdfViewerModal';
 import { RedeemCodeCard } from '@/modules/student/components/RedeemCodeCard';
 import { isPrivateR2Key } from '@/core/storage/r2Client';
+import { useContentProtection } from '@/core/security/useContentProtection';
 import { normalizeEgyptianPhone } from '@/core/utils/egyptianAcademic';
 
 function isSafeExternalUrl(url: string | null | undefined): url is string {
@@ -76,6 +77,12 @@ export const CourseViewerPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const toast = useToast();
+
+  // Multi-layer content guard active strictly for students viewing courses (never blocks staff or public SEO!)
+  const { isDevToolsBlocked, isPrintScreenShielded, blockReason, recheckSecurity } =
+    useContentProtection({
+      enabled: !isStaff,
+    });
 
   const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
   const [redeemModalOpen, setRedeemModalOpen] = useState(false);
@@ -1262,6 +1269,11 @@ export const CourseViewerPage: React.FC = () => {
             videoId={effectiveSessionVideo.videoId}
             watermarkText={watermarkLabel}
             initialStartSeconds={activeLesson.last_position_seconds || 0}
+            isBlocked={isDevToolsBlocked}
+            isPrintScreenShielded={isPrintScreenShielded}
+            enforceDomIntegrity={!isStaff}
+            blockReason={blockReason}
+            onRetryUnblock={recheckSecurity}
             onFirstPlay={recordPassiveLessonView}
             onProgressHeartbeat={handleVideoProgressHeartbeat}
           />
